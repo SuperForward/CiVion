@@ -1,5 +1,6 @@
 /** Клиент API бизнеса (этап 5): бизнесы, профиль, загрузки, прогноз, чувствительность, денежный поток, «Пульс». */
 import { api, type Point } from "./api";
+import type { EventCard } from "./events";
 import type { Seasonality } from "./niches";
 
 export type City = { code: string; name: string; region: string };
@@ -145,6 +146,8 @@ export type Pulse = {
   cashflow: Cashflow;
   top_factors: TopFactor[];
   headlines: string[];
+  /** Три самых значимых события недели (этап 8). */
+  events?: EventCard[];
   sensitivity_notes?: string[];
 };
 

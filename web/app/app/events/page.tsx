@@ -1,7 +1,7 @@
-import { SectionPlaceholder } from "@/components/app/SectionPlaceholder";
+import { EventsPage } from "@/components/business/EventsPage";
 
 export const metadata = { title: "События" };
 
 export default function Page() {
-  return <SectionPlaceholder id="events" />;
+  return <EventsPage />;
 }

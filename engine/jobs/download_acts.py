@@ -15,6 +15,9 @@
 (тип «Федеральный закон», PublishDateSearchType=0), фильтр – по названию (engine/news/acts.py: is_tax_code_amendment).
 Результат: data/raw/acts/pravo_tax_code.json; в очередь tax_rule_reviews его переносит engine/tax/lawwatch.py.
 Сеть недоступна – код 3: воркер отложит шаг и продолжит на имеющихся данных.
+
+Ключ --laws (этап 8): все федеральные законы за последние 60 дней -> data/raw/acts/pravo_laws.json (реквизиты и название,
+без текстов); лента событий (engine/events/collect.py) берёт их как события вида «закон».
 """
 
 import json
@@ -98,9 +101,29 @@ def tax_main() -> None:
           f"({'обновлено' if changed else 'без изменений'}) -> {TAX_OUT}")
 
 
+LAWS_OUT = RAW_DIR / "acts" / "pravo_laws.json"
+
+
+def laws_main(days: int = 60) -> None:
+    from datetime import date, timedelta
+    today = date.today()
+    try:
+        laws = federal_laws((today - timedelta(days=days)).strftime("%d.%m.%Y"), today.strftime("%d.%m.%Y"))
+    except Exception as e:
+        print(f"портал недоступен, скачивание отложено: {e}")
+        sys.exit(3)
+    items = [{k: it.get(k) for k in KEEP} for it in laws]
+    items.sort(key=lambda it: (it["publishDateShort"] or "", it["id"]))
+    changed = write_if_changed(LAWS_OUT, json.dumps(items, ensure_ascii=False, indent=0).encode("utf-8"))
+    print(f"федеральных законов за {days} дней: {len(items)} ({'обновлено' if changed else 'без изменений'}) -> {LAWS_OUT}")
+
+
 def main() -> None:
     if "--tax" in sys.argv:
         tax_main()
+        return
+    if "--laws" in sys.argv:
+        laws_main()
         return
     try:
         first = page(1)

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { biz, fmtMln, fmtRub, type Pulse } from "@/lib/business";
+import type { EventCard } from "@/lib/events";
 import { fmtDate, fmtPeriod } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
 import { useBusiness } from "@/components/app/BusinessProvider";
@@ -11,6 +12,7 @@ import { Chip, EmptyState, ErrorState, GlassCard, PageHeader, Skeleton, StatTile
 import { FanChart, Legend } from "./charts";
 import { SeasonSources, SeasonStrip } from "@/components/niches/SeasonStrip";
 import { ReadOnlyNote } from "./DataView";
+import { EventCardView } from "./EventsPage";
 
 const MONTHS_PREP = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
 function monthIn(iso: string): string {
@@ -96,6 +98,8 @@ function Body({ p }: { p: Pulse }) {
         </GlassCard>
       )}
 
+      <WeekEvents items={p.events ?? []} />
+
       <div className="grid gap-6 lg:grid-cols-3">
         <CashCard p={p} />
         <div className="lg:col-span-2">
@@ -123,6 +127,23 @@ function Body({ p }: { p: Pulse }) {
         <FreshnessCard p={p} />
       </div>
     </div>
+  );
+}
+
+function WeekEvents({ items }: { items: EventCard[] }) {
+  if (items.length === 0) return null;
+  return (
+    <GlassCard as="section">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[20px]">События недели для вас</h2>
+        <Button href="/app/events" variant="ghost" size="sm">Вся лента</Button>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3" data-testid="pulse-events">
+        {items.map((e) => (
+          <EventCardView key={e.id} e={e} compact />
+        ))}
+      </div>
+    </GlassCard>
   );
 }
 

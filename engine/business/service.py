@@ -87,6 +87,7 @@ def recompute(db: Session, business_id: int) -> dict | None:
     run_id = store.save(business_id, list(fcs.values()))
     log.info("business_forecast  id=%s n=%s method=%s run=%s", business_id, len(data.revenue), fcs["revenue"].method, run_id)
     jobs.enqueue(db, "tax_recompute", {"business_id": business_id}, dedupe=True)       # новый прогноз – пересчитать налоги
+    jobs.enqueue(db, "score_events", {"business_id": business_id}, dedupe=True)        # и значимость событий
     return {"run_id": run_id, "history_months": len(data.revenue), "method": fcs["revenue"].method}
 
 
@@ -311,6 +312,12 @@ def get_pulse(db: Session, biz: Business) -> dict:
     if not biz.city_id:
         missing.append({"id": "city", "text": "Выберите город: от него зависят инфляция и зарплаты региона.", "href": "/app/onboarding"})
     pulse["missing"] = missing
+    try:
+        from engine.events import service as events_service
+        pulse["events"] = events_service.top_for_pulse(db, biz, 3, 7)
+    except Exception as e:      # noqa: BLE001  события – дополнение «Пульса»: их сбой не должен ломать сводку
+        log.warning("pulse_events_failed  business=%s %s", biz.id, e)
+        pulse["events"] = []
     pulse["freshness"] = {"last_data_month": data.last_month.isoformat() if data.last_month else None,
                           "history_months": fc["history_months"], "uploads": data.uploads,
                           "run_id": (fc["forecasts"].get("revenue") or {}).get("run_id"),

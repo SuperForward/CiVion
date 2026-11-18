@@ -164,6 +164,14 @@ steps:
     code: [engine/jobs/download_acts.py]
     makes: [data/raw/acts]
 
+  - name: fetch_laws
+    group: fetch
+    every_h: 24                  # федеральные законы за 60 дней (этап 8: события «закон» в ленте); только реквизиты, без текстов
+    module: engine.jobs.download_acts
+    args: [--laws]
+    code: [engine/jobs/download_acts.py]
+    makes: [data/raw/acts/pravo_laws.json]
+
   # --- сборка данных ------------------------------------------------------
   - name: publish_series
     group: data
@@ -224,6 +232,16 @@ steps:
     needs: [data/raw/acts, data/processed/spending_mo.parquet]
     code: [engine/jobs/build_acts.py, engine/news/acts.py, engine/news/gazetteer.py]
     makes: [data/processed/acts.parquet, data/processed/acts_region_monthly.parquet]
+
+  - name: build_events
+    group: data                  # этап 8: единая лента событий (раз в час, когда в RSS появились новые заголовки), таблица events в data/events.duckdb
+    quality: false
+    module: engine.jobs.build_events
+    needs: [data/raw/news_rss, data/raw/acts, data/raw/telegram]
+    # веса e5 – в code, а не в needs: без них классификатор идёт на словарях, а не пропускается
+    code: [engine/jobs/build_events.py, engine/events, configs/events.yaml, configs/event_kinds.yaml, reference/event_labels.csv,
+           reference/event_seeds.csv, reference/okved2.csv, reference/regions.csv, data/models/multilingual-e5-base]
+    makes: [reports/events/build.json]
 
   - name: build_mo_features
     group: data

@@ -1,0 +1,78 @@
+title,kind,labeled_by
+ЦБ снизил ключевую ставку до 14%,key_rate,synthetic_seed
+Банк России сохранил ключевую ставку на уровне 15% годовых,key_rate,synthetic_seed
+Совет директоров ЦБ повысил ключевую ставку на 1 п.п.,key_rate,synthetic_seed
+Банки снизили ставки по вкладам после решения регулятора,key_rate,synthetic_seed
+Ставки по ипотеке выросли на фоне ожиданий решения ЦБ,key_rate,synthetic_seed
+Банки начали повышать ставки по кредитам для малого бизнеса,key_rate,synthetic_seed
+Средняя ставка по потребительским кредитам снизилась,key_rate,synthetic_seed
+Курс доллара превысил 95 рублей на торгах Мосбиржи,fx,synthetic_seed
+Рубль укрепился к юаню и доллару,fx,synthetic_seed
+Банк России повысил официальный курс евро,fx,synthetic_seed
+Курс юаня обновил максимум за полгода,fx,synthetic_seed
+Рубль ослаб на фоне снижения цен на нефть,fx,synthetic_seed
+ЦБ установил курс доллара на уровне 78 рублей,fx,synthetic_seed
+Девальвация рубля: чего ждать импортерам,fx,synthetic_seed
+Годовая инфляция в России замедлилась до 6%,inflation,synthetic_seed
+Росстат: за неделю цены выросли на 0.2%,inflation,synthetic_seed
+Цены на овощи за месяц подскочили на 12%,inflation,synthetic_seed
+Подорожали сахар масло и мясо,inflation,synthetic_seed
+Инфляционные ожидания россиян выросли,inflation,synthetic_seed
+Подешевели яйца и гречка,inflation,synthetic_seed
+Правительство внесло в Госдуму поправки в Налоговый кодекс,tax_law,synthetic_seed
+Предприниматели на УСН заплатят НДС при выручке свыше 20 млн рублей,tax_law,synthetic_seed
+ФНС напомнила о сроке уплаты налога на имущество,tax_law,synthetic_seed
+Минфин предложил отменить налоговые льготы,tax_law,synthetic_seed
+Страховые взносы ИП за себя вырастут в следующем году,tax_law,synthetic_seed
+Госдума приняла закон о налоговом вычете,tax_law,synthetic_seed
+Тарифы ЖКХ вырастут с 1 июля на 9.9%,tariffs,synthetic_seed
+Правительство утвердило индексацию тарифов на электроэнергию,tariffs,synthetic_seed
+В регионе повысят тарифы на воду и водоотведение,tariffs,synthetic_seed
+Тарифы на тепло для бизнеса вырастут,tariffs,synthetic_seed
+ФАС утвердила предельные тарифы на газ,tariffs,synthetic_seed
+Плата за коммунальные услуги в следующем году увеличится,tariffs,synthetic_seed
+Цены на бензин на бирже обновили рекорд,fuel_logistics,synthetic_seed
+Нефть Brent подешевела до 78 долларов за баррель,fuel_logistics,synthetic_seed
+Стоимость дизельного топлива выросла на 5% за месяц,fuel_logistics,synthetic_seed
+Правительство запретило экспорт бензина,fuel_logistics,synthetic_seed
+Тарифы на железнодорожные перевозки вырастут,fuel_logistics,synthetic_seed
+Стоимость контейнерных перевозок из Китая снизилась,fuel_logistics,synthetic_seed
+Дефицит бензина на АЗС в нескольких регионах,fuel_logistics,synthetic_seed
+Евросоюз утвердил новый пакет санкций против России,import_sanctions,synthetic_seed
+США ввели санкции против российских банков,import_sanctions,synthetic_seed
+Правительство разрешило параллельный импорт ещё 100 товаров,import_sanctions,synthetic_seed
+Россия ввела пошлины на ввоз автомобилей,import_sanctions,synthetic_seed
+Китай ограничил экспорт редкоземельных металлов,import_sanctions,synthetic_seed
+Импорт в Россию снизился на 8%,import_sanctions,synthetic_seed
+Обязательная маркировка вводится для новых товарных групп,regulation,synthetic_seed
+Правительство запретило продажу вейпов,regulation,synthetic_seed
+Роспотребнадзор усилил проверки магазинов,regulation,synthetic_seed
+Лицензирование розничной продажи алкоголя ужесточат,regulation,synthetic_seed
+ФАС оштрафовала маркетплейс,regulation,synthetic_seed
+Новые правила торговли для маркетплейсов вступят в силу,regulation,synthetic_seed
+Кабмин ввёл обязательную сертификацию детских товаров,regulation,synthetic_seed
+Потребительский спрос в России снизился,demand,synthetic_seed
+Продажи новых автомобилей в России упали на 20%,demand,synthetic_seed
+Оборот розничной торговли вырос на 3% за год,demand,synthetic_seed
+Спрос на новогодние туры вырос,demand,synthetic_seed
+Продажи одежды в ноябре выросли на 15%,demand,synthetic_seed
+Россияне стали экономить на покупках,demand,synthetic_seed
+Выручка ресторанов снизилась на фоне падения трафика,demand,synthetic_seed
+Средняя зарплата в России выросла на 12%,labor,synthetic_seed
+Безработица в России обновила исторический минимум,labor,synthetic_seed
+Дефицит кадров в ритейле усилился,labor,synthetic_seed
+МРОТ повысят с 1 января,labor,synthetic_seed
+Работодатели повышают зарплаты из-за нехватки сотрудников,labor,synthetic_seed
+Число вакансий для курьеров выросло,labor,synthetic_seed
+Правительство запустило программу льготного кредитования малого бизнеса,sme_support,synthetic_seed
+Предпринимателям предложили налоговые каникулы,sme_support,synthetic_seed
+МСП получат гранты на открытие бизнеса,sme_support,synthetic_seed
+Корпорация МСП расширила поручительства по кредитам,sme_support,synthetic_seed
+Самозанятым выделят субсидии,sme_support,synthetic_seed
+Продлены льготные программы для малого и среднего бизнеса,sme_support,synthetic_seed
+Режим ЧС ввели в регионе из-за паводка,emergency,synthetic_seed
+Сильный снегопад парализовал движение в городе,emergency,synthetic_seed
+Пожар на складе торгового центра потушили,emergency,synthetic_seed
+Из-за урагана отключили электричество в посёлках,emergency,synthetic_seed
+Ледяной дождь обесточил несколько районов,emergency,synthetic_seed
+В регионе введён режим чрезвычайной ситуации,emergency,synthetic_seed

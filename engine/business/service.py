@@ -86,6 +86,7 @@ def recompute(db: Session, business_id: int) -> dict | None:
         return None
     run_id = store.save(business_id, list(fcs.values()))
     log.info("business_forecast  id=%s n=%s method=%s run=%s", business_id, len(data.revenue), fcs["revenue"].method, run_id)
+    jobs.enqueue(db, "tax_recompute", {"business_id": business_id}, dedupe=True)       # новый прогноз – пересчитать налоги
     return {"run_id": run_id, "history_months": len(data.revenue), "method": fcs["revenue"].method}
 
 

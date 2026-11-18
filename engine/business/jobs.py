@@ -140,6 +140,14 @@ def enqueue_nightly(db: Session, now: datetime | None = None) -> int:
         if bid not in recent:
             enqueue(db, "business_forecast", {"business_id": bid, "nightly": True}, dedupe=True)
             n += 1
+    # налоги: пересчёт сигналов каждую ночь (правила или дата могли измениться) и проверка новых законов раз в сутки
+    recent_tax = {j.payload.get("business_id") for j in db.scalars(
+        select(Job).where(Job.kind == "tax_recompute", Job.run_after > now - NIGHTLY_EVERY))}
+    for bid in db.scalars(select(Business.id)):
+        if bid not in recent_tax:
+            enqueue(db, "tax_recompute", {"business_id": bid, "nightly": True}, dedupe=True)
+    if db.scalar(select(Job.id).where(Job.kind == "tax_law_watch", Job.run_after > now - NIGHTLY_EVERY).limit(1)) is None:
+        enqueue(db, "tax_law_watch", {"months": 12}, dedupe=True)
     return n
 
 
@@ -169,3 +177,4 @@ def loop(poll: float = 2.0, stop: threading.Event | None = None, nightly: bool =
 def register_handlers() -> None:
     """Подключить обработчики (импорт нужен, чтобы декораторы сработали)."""
     from engine.business import service      # noqa: F401
+    from engine.tax import service as tax_service      # noqa: F401  (tax_recompute, tax_law_watch)

@@ -84,3 +84,15 @@ def region_monthly(acts: pd.DataFrame, months: pd.DatetimeIndex, default_len: in
                                   "chs_active": active.to_numpy(), "support_acts": n_sup.to_numpy()}))
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(
         columns=["cov_region", "month", "chs_intro", "chs_active", "support_acts"])
+
+
+# ---- федеральные законы и законопроекты об изменении Налогового кодекса (этап 7, engine/tax/lawwatch.py)
+
+TAX_CODE = re.compile(r"Налогов\w+\s+кодекс", re.I)
+TAX_AMENDING = re.compile(r"внесени\w+\s+изменени|признани\w+\s+утратив|Налогов\w+\s+кодекс", re.I)
+
+
+def is_tax_code_amendment(title: str) -> bool:
+    """Название закона или законопроекта говорит об изменении Налогового кодекса РФ."""
+    t = re.sub(r"\s+", " ", title or "")
+    return bool(TAX_CODE.search(t) and TAX_AMENDING.search(t))

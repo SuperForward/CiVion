@@ -239,10 +239,14 @@ def get_one(business_id: int, user: User = Depends(current_user), db: Session = 
 def patch_business(business_id: int, body: BusinessPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
     biz = get_business(db, user, business_id, write=True)
     before = (biz.city_id, biz.okved_main)
+    tax_before = (biz.legal_form, biz.tax_regime, biz.employees, biz.city_id, biz.okved_main)
     _apply_business(biz, body, body.model_fields_set)
     db.commit()
     if before != (biz.city_id, biz.okved_main):
         _enqueue_forecast(db, biz.id)
+    if tax_before != (biz.legal_form, biz.tax_regime, biz.employees, biz.city_id, biz.okved_main):
+        from engine.tax import service as tax_service
+        tax_service.enqueue_recompute(db, biz.id)
     return _business_out(db, biz, user)
 
 

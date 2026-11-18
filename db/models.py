@@ -186,5 +186,25 @@ class PasswordReset(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class TaxRuleReview(Base):
+    """Очередь изменений налогового законодательства: закон или законопроект, который меняет Налоговый кодекс.
+    Правила (configs/tax_rules) правит человек; здесь он отмечает, что с пунктом сделано."""
+    __tablename__ = "tax_rule_reviews"
+    __table_args__ = (UniqueConstraint("kind", "ref", name="uq_tax_review_ref"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8))                     # law (pravo.gov.ru) / bill (СОЗД)
+    ref: Mapped[str] = mapped_column(String(64))                     # номер опубликования или номер законопроекта
+    number: Mapped[str | None] = mapped_column(String(64))           # 425-ФЗ / 37773-9
+    title: Mapped[str] = mapped_column(Text)
+    published_on: Mapped[date | None] = mapped_column(Date, index=True)
+    url: Mapped[str | None] = mapped_column(String(512))
+    status: Mapped[str] = mapped_column(String(16), default="new", index=True)   # new / reviewed / applied / ignored
+    reviewer: Mapped[str | None] = mapped_column(String(320))
+    note: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 __all__ = ["Action", "Alert", "AuditLog", "Base", "Business", "BusinessProfile", "BusinessSeries", "Job",
-           "PasswordReset", "Upload", "User", "UserSession"]
+           "PasswordReset", "TaxRuleReview", "Upload", "User", "UserSession"]

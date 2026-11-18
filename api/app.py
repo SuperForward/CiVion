@@ -27,6 +27,7 @@ import structlog
 from api.auth import router as auth_router, router_read as auth_router_read
 from api.businesses import router as business_router
 from api.niches import router as niches_router
+from api.taxes import router as taxes_router
 
 from engine.config import APP_NAME
 
@@ -64,6 +65,7 @@ app.include_router(auth_router)
 app.include_router(auth_router_read)
 app.include_router(business_router)
 app.include_router(niches_router)
+app.include_router(taxes_router)
 
 _FRESH = {"at": None, "checked": 0.0}
 

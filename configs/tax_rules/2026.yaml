@@ -1,0 +1,691 @@
+# Налоговые правила 2026 года. Каждый параметр: значение, период действия, норма, источник и признак проверки.
+# verified: true – значение прочитано в тексте нормы или официальной публикации; false – не подтверждено (см. note).
+# Файл правит человек; автоматических правок нет (очередь изменений законодательства – таблица tax_rule_reviews).
+year: 2026
+version: '2026-11-19'
+disclaimer: 'Ориентир, а не налоговая консультация: проверьте расчёт с бухгалтером.'
+params:
+  npd:
+    rate_clients_individuals:
+      value: 0.04
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2028-12-31'
+      norm: ст. 10 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: ставка с доходов от физических лиц
+    rate_clients_business:
+      value: 0.06
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2028-12-31'
+      norm: ст. 10 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: ставка с доходов от ИП и юридических лиц
+    income_limit:
+      value: 2400000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 2 ст. 4 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: при превышении право на НПД теряется со дня превышения
+    max_employees:
+      value: 0
+      unit: чел.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 7 ст. 2 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: нельзя привлекать наёмных работников по трудовым договорам
+    allowed_legal_forms:
+      value:
+      - ИП
+      unit: список
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 1 ст. 2 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: режим для физических лиц и ИП; организации применять НПД не могут
+    experiment_until:
+      value: '2028-12-31'
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 1 ст. 1 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: true
+      note: эксперимент проводится по 31.12.2028; в тексте этого года проверено по справочнику ФНС
+  usn:
+    deflator:
+      value: 1.09
+      unit: коэфф.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: Приказ Минэкономразвития России от 06.11.2025 N 734; п. 2 ст. 346.12 НК РФ
+      source_url: https://www.nalog.gov.ru/rn92/news/tax_doc_news/16586778/
+      verified: true
+      note: 'Приказ Минэкономразвития России от 06.11.2025 N 734 (зарегистрирован Минюстом 13.11.2025 N 84153): текст приказа прочитан'
+    rate_income:
+      value: 0.06
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.20 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/3908f157150b10882cccfbb7f359866338098767/
+      verified: true
+      note: региональные льготные ставки зависят от субъекта и вида деятельности и здесь не учитываются; повышенные ставки 8% и 20% с 2025 г. не применяются (п. 1.1 и 2.1 утратили силу)
+    rate_income_expenses:
+      value: 0.15
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 2 ст. 346.20 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/3908f157150b10882cccfbb7f359866338098767/
+      verified: true
+      note: региональные ставки 5–15% (п. 2) здесь не учитываются
+    income_limit_base:
+      value: 450000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 4 и 4.1 ст. 346.13, п. 2 ст. 346.12 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/d4ddf64a8dd3e5ca9a2357aabbf32bcf7abcc5f8/
+      verified: true
+      note: базовый лимит доходов для применения; умножается на дефлятор года
+    max_employees:
+      value: 130
+      unit: чел.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 15 п. 3 ст. 346.12 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a1d86f7078e645869b02fde85e8c972193557dee/
+      verified: true
+      note: средняя численность за период
+    max_fixed_assets_base:
+      value: 200000000
+      unit: ₽
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 16 п. 3 ст. 346.12 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a1d86f7078e645869b02fde85e8c972193557dee/
+      verified: true
+      note: 'только для организаций; индексируется на дефлятор (2026: 218 млн)'
+    min_tax_rate:
+      value: 0.01
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 6 ст. 346.18 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/9d874d8c8dd9d1013df3c191849a0aab5f480ab8/
+      verified: true
+      note: минимальный налог – 1% доходов при объекте «доходы минус расходы», если обычный налог меньше
+    reduction_cap_with_employees:
+      value: 0.5
+      unit: доля налога
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 3.1 ст. 346.21 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: налог при объекте «доходы» уменьшается на взносы не более чем на 50%
+    reduction_cap_no_employees:
+      value: 1.0
+      unit: доля налога
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 3.1 ст. 346.21 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: ИП без выплат физлицам уменьшает налог на взносы за себя без ограничения 50%
+    min_notice_deadline:
+      value: 12-31
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.13 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/d4ddf64a8dd3e5ca9a2357aabbf32bcf7abcc5f8/
+      verified: true
+      note: уведомление о переходе на УСН со следующего года – до 31 декабря; отказ от УСН – до 15 января (п. 6)
+  vat:
+    general_rate:
+      value: 0.22
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 3 ст. 164 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35cc6698564adc4507baa31c9cfdbb4f2516d068/
+      verified: true
+      note: 22% с 01.01.2026 (Федеральный закон от 28.11.2025 N 425-ФЗ)
+    usn_exempt_threshold:
+      value: 20000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 145 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/8f399ec989074fdad875f9a672a1b091ea9bf05c/
+      verified: true
+      note: 'порог снижен до 20 млн (Федеральные законы N 425-ФЗ, N 104-ФЗ); по действующей редакции ст. 145: 20 млн за 2025–2028 гг. (по доходам за предыдущий год) и 20 млн в течение 2026–2029 гг.'
+    usn_exempt_threshold_future:
+      value:
+        '2029': 15000000
+        '2030': 10000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 145 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/8f399ec989074fdad875f9a672a1b091ea9bf05c/
+      verified: true
+      note: 'по действующей редакции ст. 145 порог снижается: 15 млн за 2029 год, 10 млн за 2030 год и далее'
+    usn_special_rate_low:
+      value: 0.05
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 1 п. 8 ст. 164 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35cc6698564adc4507baa31c9cfdbb4f2516d068/
+      verified: true
+      note: сниженная ставка без права на вычеты; выбор минимум на 12 налоговых периодов (п. 9 ст. 164)
+    usn_special_rate_low_limit_base:
+      value: 250000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 1 п. 8 ст. 164 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35cc6698564adc4507baa31c9cfdbb4f2516d068/
+      verified: true
+      note: 'базовая величина; индексируется на дефлятор УСН (2026: 272,5 млн)'
+    usn_special_rate_high:
+      value: 0.07
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 2 п. 8 ст. 164 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35cc6698564adc4507baa31c9cfdbb4f2516d068/
+      verified: true
+      note: сниженная ставка без права на вычеты
+    usn_special_rate_high_limit_base:
+      value: 450000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 2 п. 8 ст. 164 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35cc6698564adc4507baa31c9cfdbb4f2516d068/
+      verified: true
+      note: 'базовая величина; индексируется на дефлятор УСН (2026: 490,5 млн)'
+    exempt_quarter_revenue:
+      value: 2000000
+      unit: ₽ за 3 месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 145 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/8f399ec989074fdad875f9a672a1b091ea9bf05c/
+      verified: true
+      note: 'освобождение для плательщиков общего режима: выручка за три последовательных месяца не более 2 млн'
+  psn:
+    income_limit:
+      value: 20000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 1 п. 6 ст. 346.45 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/e4dd034c90c6eedd54d0c8ab42dbd6b9e00f8d67/
+      verified: true
+      note: снижен с 60 до 20 млн; право теряется, если доходы за 2025 год или в течение 2026 превысили 20 млн (пп. 1 п. 6 ст. 346.45)
+    max_employees:
+      value: 15
+      unit: чел.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 5 ст. 346.43 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/dfe87d3a71d81daff6243d64c49ef41c5c3302eb/
+      verified: true
+      note: средняя численность за налоговый период по всем патентам
+    rate:
+      value: 0.06
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.50 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/35ca39e2c4ea29c9a1922fad12cd2daca9addb40/
+      verified: true
+      note: стоимость патента = потенциально возможный годовой доход × 6% × (срок патента / 12)
+    retail_area_limit_m2:
+      value: 150
+      unit: м²
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 3 и 4 п. 6 ст. 346.43 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/dfe87d3a71d81daff6243d64c49ef41c5c3302eb/
+      verified: true
+      note: 'розница и общепит: площадь зала не более 150 м²; оптовая торговля и торговля по договорам поставки на ПСН не переводится'
+    allowed_legal_forms:
+      value:
+      - ИП
+      unit: список
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.43 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/dfe87d3a71d81daff6243d64c49ef41c5c3302eb/
+      verified: true
+      note: ПСН применяют только индивидуальные предприниматели
+    reduction_cap_with_employees:
+      value: 0.5
+      unit: доля налога
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 346.51 НК РФ (уменьшение налога на взносы)
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/d64434f3895da64e749c616b0f8368962a7ad139/
+      verified: true
+      note: стоимость патента уменьшается на взносы не более чем на 50% (ИП с работниками)
+    reduction_cap_no_employees:
+      value: 1.0
+      unit: доля налога
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 346.51 НК РФ (уменьшение налога на взносы)
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/d64434f3895da64e749c616b0f8368962a7ad139/
+      verified: true
+      note: ИП без выплат физлицам – без ограничения
+    deflator:
+      value: 1.253
+      unit: коэфф.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 6 ст. 346.43 НК РФ; приказ Минэкономразвития
+      source_url: https://www.nalog.gov.ru/rn92/news/tax_doc_news/16586778/
+      verified: true
+      note: 'Приказ Минэкономразвития России от 06.11.2025 N 734: текст приказа прочитан'
+    regional_potential_income:
+      value: null
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: закон субъекта РФ (п. 2 ст. 346.43 НК РФ)
+      source_url: https://www.nalog.gov.ru/rn77/service/patent/
+      verified: false
+      note: потенциально возможный доход устанавливает закон региона по видам деятельности; значения для 13 городов не сверены с официальными источниками (калькулятор ФНС работает через скрипты и не читается
+        автоматически). В приложении стоимость патента вводит пользователь
+  ausn:
+    rate_income:
+      value: 0.08
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2027-12-31'
+      norm: ст. 3, 7 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: ставка 8% подтверждена по независимым публикациям (в т.ч. с отсылкой к ч. 2 ст. 3 17-ФЗ); сам текст закона не открывался
+    rate_income_expenses:
+      value: 0.2
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2027-12-31'
+      norm: ст. 3, 7 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: ставка 20% – по независимым публикациям; текст закона не открывался
+    min_tax_rate:
+      value: 0.03
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 7 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: минимальный налог при «доходы минус расходы» (3% доходов) – по справочной публикации, не сверено с текстом закона
+    income_limit:
+      value: 60000000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 28 ч. 2 ст. 3 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: по независимым публикациям, текст закона не открывался
+    max_employees:
+      value: 5
+      unit: чел.
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 28 ч. 2 ст. 3 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: по независимым публикациям, текст закона не открывался
+    injury_fixed:
+      value: 2959
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 4 ст. 2 Федерального закона от 25.02.2022 N 17-ФЗ; постановление Правительства РФ от 01.11.2025 N 1729
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: фиксированный взнос на травматизм вместо прочих взносов за работников; по справочной публикации
+    experiment_until:
+      value: '2027-12-31'
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 1 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: true
+      note: эксперимент проводится до 31.12.2027 включительно; субъекты вводят режим своими законами (таблица регионов – configs/tax_rules/ausn_regions.yaml)
+    contributions:
+      value: только травматизм (фиксированный взнос), за ИП без взносов
+      unit: текст
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ч. 4 ст. 2, ч. 1.1 и 7 ст. 18 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: по справочной публикации
+  osno:
+    profit_tax_rate:
+      value: 0.25
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 284 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/eb9180fc785448d58fe76ef323fb67d1832b9363/
+      verified: true
+      note: 25% с 2025 года (8% федеральный + 17% региональный бюджет; регион может снижать для отдельных категорий)
+    ndfl_brackets:
+      value:
+      - - 2400000
+        - 0.13
+      - - 5000000
+        - 0.15
+      - - 20000000
+        - 0.18
+      - - 50000000
+        - 0.2
+      - - null
+        - 0.22
+      unit: порог ₽ → ставка
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 224 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/3e4bbd6dd9fb5dd4e9394f447653506e1d6fa3a9/
+      verified: true
+      note: прогрессивная шкала НДФЛ с 2025 года; применяется к доходу ИП на ОСНО за вычетом профессиональных вычетов (расходы и взносы)
+  contrib:
+    ip_fixed_total:
+      value: 57390
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1.2 ст. 430 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/c03008a92ccba28226abe4034e9aa43e3a2ffeb4/
+      verified: true
+      note: совокупный фиксированный размер (ОПС + ОМС) для ИП «за себя»
+    ip_one_percent_threshold:
+      value: 300000
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1.2 ст. 430 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/c03008a92ccba28226abe4034e9aa43e3a2ffeb4/
+      verified: true
+      note: с дохода свыше этой суммы – 1% на ОПС
+    ip_one_percent_rate:
+      value: 0.01
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1.2 ст. 430 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/c03008a92ccba28226abe4034e9aa43e3a2ffeb4/
+      verified: true
+      note: база дохода – по п. 9 ст. 430 (для УСН «доходы минус расходы» и ПСН с 2026 г. – см. примечание в калькуляторе)
+    ip_one_percent_cap:
+      value: 321818
+      unit: ₽/год
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1.2 ст. 430 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/c03008a92ccba28226abe4034e9aa43e3a2ffeb4/
+      verified: true
+      note: предел суммы взносов с дохода свыше 300 000 ₽ (1%)
+    mrot:
+      value: 27093
+      unit: ₽/мес
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 1 Федерального закона от 19.06.2000 N 82-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_341912/3d0cac60971a511280cbba229d9b6329c07731f7/
+      verified: true
+      note: 'ст. 1 Федерального закона от 19.06.2000 N 82-ФЗ (ред. Федерального закона от 28.11.2025 N 429-ФЗ): текст прочитан'
+    base_limit:
+      value: 2979000
+      unit: ₽/год на работника
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 421 НК РФ; постановление Правительства РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a3f603ffd57b1431ed51e1693ba710093347235d/
+      verified: false
+      note: постановление Правительства РФ от 31.10.2025 N 1705 – по публикациям, текст постановления не открывался
+    rate_within_limit:
+      value: 0.3
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 1 п. 3 ст. 425 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a3f603ffd57b1431ed51e1693ba710093347235d/
+      verified: true
+      note: единый тариф в пределах предельной базы
+    rate_above_limit:
+      value: 0.151
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 2 п. 3 ст. 425 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a3f603ffd57b1431ed51e1693ba710093347235d/
+      verified: true
+      note: единый тариф свыше предельной базы
+    sme_reduced:
+      value:
+        universal: false
+        mrot_multiple: 1.5
+        rate_above: 0.15
+        rate_below: 0.3
+      unit: параметры
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: пп. 17 п. 1, п. 2.4, п. 13.3 ст. 427 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/c5c16c86f95c5db63601047b1c0a5942bd77c824/
+      verified: true
+      note: 'с 2026 г.: 15% с части выплат свыше 1,5 МРОТ в месяц только для МСП с основным видом деятельности из перечня Правительства РФ (универсальная льгота отменена; ФНС России). Перечень не загружался:
+        пользователь отмечает флаг «приоритетная отрасль»'
+    injury_rate_min:
+      value: 0.002
+      unit: доля
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: Федеральный закон от 22.12.2005 N 179-ФЗ; приказ Минтруда о классах профессионального риска
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/a3f603ffd57b1431ed51e1693ba710093347235d/
+      verified: false
+      note: минимальный тариф взносов на травматизм – 0,2% (I класс риска); фактический зависит от класса риска вида деятельности
+  calendar:
+    enp_day:
+      value: 28
+      unit: число месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 58, п. 7 ст. 346.21, п. 1 ст. 174 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: единый налоговый платёж и основные платежи – не позднее 28-го числа
+    usn_org_tax:
+      value: 03-28
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 7 ст. 346.21 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: 'налог за год: организации – 28 марта'
+    usn_ip_tax:
+      value: 04-28
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 7 ст. 346.21 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: 'налог за год: ИП – 28 апреля'
+    usn_advances:
+      value:
+      - 04-28
+      - 07-28
+      - 10-28
+      unit: даты
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 7 ст. 346.21 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/22c21f60902851e312e9a7ebc582ba92ecea94a6/
+      verified: true
+      note: авансы – до 28-го числа месяца после квартала, полугодия, 9 месяцев
+    usn_org_decl:
+      value: 03-25
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.23 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/051edffc72ec0bb6fb9c14a883b2ec4de75cfe8c/
+      verified: true
+      note: декларация организаций – до 25 марта
+    usn_ip_decl:
+      value: 04-25
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 346.23 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/051edffc72ec0bb6fb9c14a883b2ec4de75cfe8c/
+      verified: true
+      note: декларация ИП – до 25 апреля
+    ip_fixed_contrib:
+      value: 12-28
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 2 ст. 432 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/61cf20d6fef78624729113dab2aad81847aa701a/
+      verified: true
+      note: фиксированные взносы ИП за год – не позднее 28 декабря
+    ip_one_percent_contrib:
+      value: 07-01
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 2 ст. 432 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/61cf20d6fef78624729113dab2aad81847aa701a/
+      verified: true
+      note: 1% с дохода свыше 300 000 ₽ – не позднее 1 июля следующего года
+    vat_pay_day:
+      value: 28
+      unit: число месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 174 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/cf8ce1f96c094ce8316b91e3ee5831f20a57a4a8/
+      verified: true
+      note: НДС – тремя равными долями до 28-го числа каждого из трёх месяцев после квартала
+    vat_decl_day:
+      value: 25
+      unit: число месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 5 ст. 174 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/cf8ce1f96c094ce8316b91e3ee5831f20a57a4a8/
+      verified: false
+      note: декларация по НДС – до 25-го числа месяца после квартала; пункт статьи не перечитывался
+    ndfl_ip_decl:
+      value: 04-30
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 229 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/36b2179632378c984cf6fbf0ea28e731baa919eb/
+      verified: true
+      note: декларация ИП на ОСНО – до 30 апреля
+    ndfl_ip_pay:
+      value: 07-15
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 6 ст. 227 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/7f582f3c858aa7964afaa8323e3b99d9147afb9f/
+      verified: true
+      note: НДФЛ ИП за год – до 15 июля
+    ndfl_ip_advances:
+      value:
+      - 04-28
+      - 07-28
+      - 10-28
+      unit: даты
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 8 ст. 227 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/7f582f3c858aa7964afaa8323e3b99d9147afb9f/
+      verified: true
+      note: авансы ИП – до 28-го числа месяца после квартала
+    profit_pay:
+      value: 03-28
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 287 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/17f089448303baae2053c544b5f1423572c91bda/
+      verified: true
+      note: налог на прибыль за год – до 28 марта
+    profit_decl:
+      value: 03-25
+      unit: дата
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 4 ст. 289 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/e1a5f8ba9742b3e8b843c3ee97e6f6a5bcdcd066/
+      verified: true
+      note: декларация за год – до 25 марта
+    profit_advances:
+      value:
+      - 04-28
+      - 07-28
+      - 10-28
+      unit: даты
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 1 ст. 287 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/17f089448303baae2053c544b5f1423572c91bda/
+      verified: true
+      note: квартальные авансы – до 28-го числа месяца после отчётного периода
+    npd_pay_day:
+      value: 28
+      unit: число месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 11 Федерального закона от 27.11.2018 N 422-ФЗ
+      source_url: https://npd.nalog.ru/faq/
+      verified: false
+      note: налог НПД – до 28-го числа следующего месяца; по памяти не сверено с текстом закона
+    psn_pay:
+      value: 1/3 в течение 90 дней после начала, 2/3 до конца действия патента (патент до 6 месяцев – вся сумма до конца срока); при окончании 31 декабря – до 28 декабря
+      unit: правило
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: п. 2 ст. 346.51 НК РФ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_28165/d64434f3895da64e749c616b0f8368962a7ad139/
+      verified: true
+    ausn_pay_day:
+      value: 25
+      unit: число месяца
+      valid_from: '2026-01-01'
+      valid_to: '2026-12-31'
+      norm: ст. 8 Федерального закона от 25.02.2022 N 17-ФЗ
+      source_url: https://www.consultant.ru/document/cons_doc_LAW_501491/
+      verified: false
+      note: срок уплаты налога АУСН – по справочным публикациям до 25-го числа следующего месяца; не сверено

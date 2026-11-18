@@ -1,5 +1,6 @@
 # Запуск: cp .env.example .env && docker compose up --build
 #   postgres – операционная база (пользователи, бизнесы, задачи)
+#   web      – Next.js (лендинг и приложение): http://localhost:3000
 #   api      – FastAPI: http://localhost:8000 (документация – /docs, проверка – /health)
 #   worker   – пересчёт по расписанию (configs/pipeline.yaml → schedule)
 # Данные, отчёты и логи лежат в папках проекта (тома) и переживают перезапуск.
@@ -37,10 +38,14 @@ services:
       postgres: {condition: service_healthy}
     restart: unless-stopped
 
-  # web:   # веб-приложение (Next.js) – появится на этапе 4
-  #   build: ./web
-  #   ports: ["127.0.0.1:3000:3000"]
-  #   depends_on: [api]
+  web:
+    build:
+      context: ./web
+      args:
+        API_ORIGIN: http://api:8000      # Next.js проксирует /api/* на api; адрес фиксируется при сборке
+    ports: ["127.0.0.1:3000:3000"]       # сайт: http://localhost:3000
+    depends_on: [api]
+    restart: unless-stopped
 
 volumes:
   pgdata:

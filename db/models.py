@@ -152,5 +152,30 @@ class AuditLog(Base):
     ip: Mapped[str | None] = mapped_column(String(64))
 
 
-__all__ = ["Action", "Alert", "AuditLog", "Base", "Business", "BusinessProfile", "BusinessSeries", "Job", "Upload",
-           "User"]
+class UserSession(Base):
+    """Серверная сессия входа: в базе только хэш токена, сам токен лежит в cookie у пользователя."""
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(512))
+
+
+class PasswordReset(Base):
+    """Одноразовый токен сброса пароля (хэш токена, срок – 1 час)."""
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+__all__ = ["Action", "Alert", "AuditLog", "Base", "Business", "BusinessProfile", "BusinessSeries", "Job",
+           "PasswordReset", "Upload", "User", "UserSession"]

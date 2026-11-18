@@ -24,6 +24,10 @@ dist/
 # Node
 node_modules/
 web/.next/
+web/node_modules/
+web/e2e/screenshots/
+web/test-results/
+web/playwright-report/
 web/out/
 .turbo/
 

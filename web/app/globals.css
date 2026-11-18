@@ -1,0 +1,250 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Токены дизайна. Тёмная тема – по умолчанию, светлая – data-theme="light" на <html>.
+   Лендинг и страницы входа всегда тёмные: их обёртка выставляет data-theme="dark". ---------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #03021b;
+  --navy-2: #0a0c2a;
+  --bg: #03021b;
+  --surface: #0b0d1f;
+  --surface-2: #14162b;
+  --ink: #ffffff;
+  --ink-soft: #f2eeee;
+  --ink-2: rgba(255, 255, 255, 0.74);
+  --ink-3: rgba(255, 255, 255, 0.56);
+  --glass: rgba(255, 255, 255, 0.08);
+  --glass-2: rgba(255, 255, 255, 0.06);
+  --glass-3: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.12);
+  --black: #000000;
+  --panel: #0b0b12;
+  --panel-2: #14141d;
+  --steel: #9fb4d6;
+  --cyan: #a9d3ef;
+  --gain: #4ade80;
+  --loss: #ff8a7a;
+  --warn: #f5c76a;
+  --accent: #a9d3ef;
+  --btn-solid-bg: #ffffff;
+  --btn-solid-fg: #000000;
+  --btn-solid-ic-bg: #000000;
+  --btn-solid-ic-fg: #ffffff;
+  --btn-ghost-bg: rgba(255, 255, 255, 0.12);
+  --btn-ghost-hover: rgba(255, 255, 255, 0.18);
+  --chart-hist: #ffffff;
+  --chart-fc: #a9d3ef;
+  --chart-band: rgba(169, 211, 239, 0.16);
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: rgba(255, 255, 255, 0.62);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  --f-body: var(--font-onest), "Onest", "Segoe UI", system-ui, sans-serif;
+  --f-logo: var(--font-inter-tight), var(--font-onest), "Segoe UI", sans-serif;
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+  --side: clamp(16px, 2.8vw, 40px);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --navy: #03021b;
+  --bg: #f3f5fb;
+  --surface: #ffffff;
+  --surface-2: #eaeef7;
+  --ink: #0a0d24;
+  --ink-soft: #1a1f3a;
+  --ink-2: rgba(10, 13, 36, 0.76);
+  --ink-3: rgba(10, 13, 36, 0.6);
+  --glass: rgba(10, 13, 36, 0.05);
+  --glass-2: rgba(10, 13, 36, 0.04);
+  --glass-3: rgba(10, 13, 36, 0.09);
+  --line: rgba(10, 13, 36, 0.14);
+  --panel: #ffffff;
+  --panel-2: #eef1f8;
+  --steel: #46618f;
+  --cyan: #1f6f9f;
+  --gain: #11713a;
+  --loss: #b42f23;
+  --warn: #8a5a00;
+  --accent: #1f6f9f;
+  --btn-solid-bg: #0a0d24;
+  --btn-solid-fg: #ffffff;
+  --btn-solid-ic-bg: #ffffff;
+  --btn-solid-ic-fg: #0a0d24;
+  --btn-ghost-bg: rgba(10, 13, 36, 0.07);
+  --btn-ghost-hover: rgba(10, 13, 36, 0.12);
+  --chart-hist: #0a0d24;
+  --chart-fc: #1f6f9f;
+  --chart-band: rgba(31, 111, 159, 0.16);
+  --chart-grid: rgba(10, 13, 36, 0.09);
+  --chart-axis: rgba(10, 13, 36, 0.66);
+  --shadow: 0 10px 30px rgba(10, 13, 36, 0.12);
+}
+
+html {
+  background: var(--bg);
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-weight: 300;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 500;
+}
+p {
+  margin: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ---------- Кнопки (общие для лендинга, входа и приложения) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 12px 0 22px;
+  border-radius: 8px;
+  font: 300 16px/1 var(--f-body);
+  cursor: pointer;
+  border: 0;
+  white-space: nowrap;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.3s, box-shadow 0.4s, opacity 0.2s;
+}
+.btn .ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.btn .ic svg {
+  width: 12px;
+  height: 12px;
+}
+.btn:hover .ic {
+  transform: translateX(3px);
+}
+.btn:hover {
+  transform: translateY(-1px);
+}
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn-black {
+  background: var(--black);
+  color: #fff;
+}
+.btn-black .ic {
+  background: #fff;
+  color: #000;
+}
+.btn-white {
+  background: #fff;
+  color: #000;
+}
+.btn-white .ic {
+  background: #000;
+  color: #fff;
+}
+.btn-solid {
+  background: var(--btn-solid-bg);
+  color: var(--btn-solid-fg);
+}
+.btn-solid .ic {
+  background: var(--btn-solid-ic-bg);
+  color: var(--btn-solid-ic-fg);
+}
+.btn-ghost {
+  background: var(--btn-ghost-bg);
+  color: var(--ink);
+  padding: 0 22px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.btn-ghost:hover {
+  background: var(--btn-ghost-hover);
+}
+.btn-sm {
+  height: 38px;
+  font-size: 14px;
+  padding: 0 10px 0 16px;
+}
+.btn-sm.btn-ghost {
+  padding: 0 16px;
+}
+.btn-lg {
+  height: 56px;
+  font-size: 17px;
+  padding-left: 26px;
+}
+.btn-lg.btn-ghost {
+  padding: 0 26px;
+}
+
+.eyebrow {
+  font: 500 12px/1 var(--f-body);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* ---------- Скелетон ---------- */
+@keyframes sk {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.sk {
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--glass-2) 25%, var(--glass-3) 50%, var(--glass-2) 75%);
+  background-size: 200% 100%;
+  animation: sk 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn .ic { transition: none; }
+  .sk { animation: none; }
+}
+
+
+
+/* ---------- Логотип ---------- */
+.logo { pointer-events: auto; font: 500 24px/1 var(--f-logo); letter-spacing: -.03em; display: flex; align-items: center; gap: 10px; }
+.logo i { width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px rgba(169,211,239,.9); }
+
+/* ---------- Статичная сцена страниц входа (лёгкая версия лендинга, без WebGL) ---------- */
+.auth-scene { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60vw 60vw at 78% 0%, #1c2c5c 0, #0d1638 42%, #03021b 75%); }
+.auth-orb { position: absolute; width: min(44vw, 520px); aspect-ratio: 1; border-radius: 50%; right: 6vw; top: -8vw;
+  background: radial-gradient(circle at 30% 28%, #1a2c5e 0, #070d2b 55%, #02051a 100%);
+  box-shadow: inset -18px -18px 60px rgba(127,184,212,.28), 0 0 90px rgba(52,80,140,.35); }
+.auth-ring { position: absolute; width: min(70vw, 820px); aspect-ratio: 5 / 1; right: -4vw; top: min(6vw, 70px);
+  border-radius: 50%; border: 1px dashed rgba(199,224,255,.4); transform: rotate(-12deg); opacity: .8; }
+.auth-glass { position: absolute; inset: 0 50% 0 0;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0, rgba(255,255,255,.035) 38px, rgba(0,0,0,.16) 44px);
+  mask-image: linear-gradient(90deg, #000 60%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 60%, transparent); }
+@media (max-width: 700px) { .auth-orb { right: -20vw; width: 70vw; top: -14vw; } .auth-glass { inset: 0 30% 0 0; } }
+
+html:has(.landing), html:has(.auth-scene) { background: var(--navy); }

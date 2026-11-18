@@ -21,6 +21,20 @@ python -m venv .venv
 .venv/Scripts/python -m ruff check .     # линтер
 ```
 
+### Веб (Next.js, нужен Node 22+)
+
+```bash
+.venv/Scripts/alembic upgrade head                 # таблицы пользователей и сессий (миграция 0002)
+.venv/Scripts/python -m api                        # API на :8000 (другой порт: --port 8010)
+cd web && npm install
+npm run dev                                        # сайт на http://localhost:3000 (/api/* проксируется на API_ORIGIN)
+API_ORIGIN=http://127.0.0.1:8000 npm run build && npm start   # боевая сборка; адрес API фиксируется при сборке
+npm run lint && npm run e2e                        # линтер; Playwright (нужны запущенные сайт и API, E2E_BASE_URL, Edge/Chrome)
+```
+
+Письма (сброс пароля) в разработке пишутся файлами в `logs/outbox/`, настоящая почта не отправляется.
+Для запуска через Docker: `docker compose up --build`, сайт – http://localhost:3000.
+
 Тяжёлые модели (Chronos, TimesFM, эмбеддинги новостей) – необязательно: `pip install -r requirements-ml.txt`,
 затем `python -m worker models`.
 
@@ -40,7 +54,7 @@ python -m venv .venv
 | `reference/` | справочники и разметка |
 | `tests/` | pytest |
 | `prototype/` | прототип лендинга |
-| `web/` | веб-приложение (появится на этапе 4) |
+| `web/` | веб-приложение: Next.js 15, лендинг `/`, вход, приложение `/app/*`, раздел «Рынок и макро» |
 
 Логи – `logs/<служба>.jsonl` (JSON, у запросов API есть `request_id`), данные – `data/`, отчёты – `reports/`.
 

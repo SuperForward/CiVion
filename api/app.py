@@ -23,6 +23,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from engine import app_service as svc
 import structlog
 
+from api.auth import router as auth_router, router_read as auth_router_read
+
 from engine.config import APP_NAME
 
 log = logging.getLogger("api")
@@ -46,6 +48,9 @@ app = FastAPI(
                  "без --allow-write."),
 )
 
+
+app.include_router(auth_router)
+app.include_router(auth_router_read)
 
 _FRESH = {"at": None, "checked": 0.0}
 

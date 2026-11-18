@@ -152,6 +152,47 @@ def results():
     return _json(svc.results_overview)
 
 
+# ---------------------------------------------------------------- макропрогнозы (этап 3)
+
+def _macro(fn, *args, **kw):
+    """Ответ функции engine.macro.serve как JSON; нет цели или региона – 404 с {"error": …}."""
+    from engine.macro import serve
+    try:
+        body = json.dumps(fn(*args, **kw), ensure_ascii=False, allow_nan=False)
+    except serve.NotFound as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    except Exception as e:  # noqa: BLE001
+        log.exception("macro_api_failed  %s args=%s", getattr(fn, "__name__", fn), args)
+        return JSONResponse({"error": f"{type(e).__name__}: {e}"}, status_code=500)
+    return Response(content=body, media_type="application/json")
+
+
+@app.get("/api/macro/targets", tags=["макро"], summary="Цели макропрогноза: название, уровень, последний период, свежесть")
+def macro_targets():
+    from engine.macro import serve
+    return _macro(serve.targets)
+
+
+@app.get("/api/macro/forecast/{target_id}", tags=["макро"],
+         summary="Прогноз цели: история, P10/P50/P90, метрики моделей, источник и дата обновления")
+def macro_forecast(target_id: str, entity: str = Query(None, description="код региона (ОКАТО); для страны не нужен")):
+    from engine.macro import serve
+    return _macro(serve.forecast, target_id, entity)
+
+
+@app.get("/api/macro/scenarios/{target_id}", tags=["макро"],
+         summary="Сценарии (низкий / базовый / высокий) для key_rate, usd, cny, eur, brent – не прогноз")
+def macro_scenarios(target_id: str):
+    from engine.macro import serve
+    return _macro(serve.scenarios, target_id)
+
+
+@app.get("/api/macro/entities/{target_id}", tags=["макро"], summary="Регионы, по которым есть данные цели")
+def macro_entities(target_id: str):
+    from engine.macro import serve
+    return _macro(serve.entity_list, target_id)
+
+
 @app.get("/api/status", tags=["данные"], summary="Состояние данных и воркера")
 def status():
     resp = _json(svc.data_status)

@@ -286,6 +286,42 @@ def model_check(q: dict) -> list[str]:
     return [f"MAE {model} ({bt}) выросла на {r:.0%}" for (bt, model), r in bad.items()]
 
 
+def macro_check(q: dict) -> list[str]:
+    """Макромодели (этап 3): MAE ансамбля mean_all на тех же точках (цель, регион, origin, горизонт) выросла не больше
+    чем на max_model_mae_rise против прошлой публикации (копия в резерве). Цель без общих точек не сравнивается."""
+    rise = q.get("max_model_mae_rise")
+    old_f = BACKUP_DIR / "reports/macro/backtest_points.parquet"
+    new_f = ROOT / "reports/macro/backtest_points.parquet"
+    if rise is None or not old_f.exists() or not new_f.exists():
+        return []
+    cols = ["target_id", "model", "entity", "origin", "h", "y", "yhat"]
+    old = pd.read_parquet(old_f, columns=cols)
+    new = pd.read_parquet(new_f, columns=cols)
+    keys = ["target_id", "entity", "origin", "h"]
+    old, new = old[old["model"] == "mean_all"], new[new["model"] == "mean_all"]
+    m = old.merge(new, on=keys, suffixes=("_old", "_new"))
+    m = m[(m["y_old"] - m["y_new"]).abs() <= 1e-6 * m["y_old"].abs().clip(lower=1e-9)]      # факт тот же – данные не пересмотрены
+    if m.empty:
+        return []
+    m = m.assign(ae_old=(m["y_old"] - m["yhat_old"]).abs(), ae_new=(m["y_new"] - m["yhat_new"]).abs())
+    g = m.groupby("target_id")[["ae_old", "ae_new"]].agg(["mean", "size"])
+    g = g[g[("ae_old", "size")] >= q.get("min_macro_points", 30)]
+    ratio = g[("ae_new", "mean")] / g[("ae_old", "mean")].clip(lower=1e-12) - 1
+    bad = ratio[ratio > rise].sort_values(ascending=False)
+    log.info("macro_check  целей сравнено %d, худший рост MAE mean_all %s", len(ratio),
+             f"{ratio.max():+.1%} ({ratio.idxmax()})" if len(ratio) else "–")
+    return [f"MAE mean_all ({tid}, макропрогноз) выросла на {r:.0%}" for tid, r in bad.items()]
+
+
+def republish_macro() -> None:
+    """После отката reports/macro вернуть в DuckDB таблицы макропрогнозов из восстановленных файлов."""
+    try:
+        from engine.macro import store as macro_store
+        macro_store.publish_from_reports()
+    except Exception:  # noqa: BLE001  откат не должен падать из-за таблиц DuckDB
+        log.warning("macro_republish_failed  таблицы DuckDB не пересозданы после отката", exc_info=True)
+
+
 # ------------------------------------------------------------ резерв
 
 def backup() -> None:
@@ -522,9 +558,12 @@ def run(trigger="manual", force=False, heavy=False, fetch=False, only=None,
         # модели пересчитаны – не ухудшились ли резко (ручной --force проверку пропускает)
         if not force and any(x["group"] in ("model", "heavy") for x in ran):
             problems = model_check(cfg.get("quality", {}))
+            if any(x["name"] in ("macro_backtest", "macro_forecast") for x in ran):
+                problems += macro_check(cfg.get("quality", {}))
             if problems:
                 record("model_check", "failed", msg="; ".join(problems))
                 restore()
+                republish_macro()
                 return finish("failed", "модели резко ухудшились, результаты откатаны "
                                         "(если изменение осознанное, запустите с --force): " + "; ".join(problems))
             record("model_check", "ok")

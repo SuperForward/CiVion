@@ -148,6 +148,24 @@ def write_status(name: str, **fields) -> dict:
 
 # ------------------------------------------------------------------ публикация
 
+CARRY_TABLES = ("forecasts", "model_metrics", "scenarios", "macro_runs")      # таблицы этапа 3 (engine/macro/store.py)
+
+
+def _carry_over_tables(con) -> None:
+    """Файл DuckDB заменяется целиком – таблицы, которые пишут другие шаги (макропрогнозы), переносим из прежнего файла."""
+    if not DUCKDB_FILE.exists():
+        return
+    try:
+        con.execute(f"attach '{DUCKDB_FILE.as_posix()}' as old_db (read_only)")
+        have = {r[0] for r in con.execute("select table_name from duckdb_tables() where database_name = 'old_db'").fetchall()}
+        for t in CARRY_TABLES:
+            if t in have:
+                con.execute(f"create table {t} as select * from old_db.{t}")
+        con.execute("detach old_db")
+    except duckdb.Error as e:                  # прежний файл не читается – таблицы пересоздаст шаг macro_forecast
+        log.warning("duckdb_carry_over_failed  %s", e)
+
+
 def _publish_duckdb(series: pd.DataFrame, meta: pd.DataFrame) -> None:
     tmp = DUCKDB_FILE.with_name(DUCKDB_FILE.name + ".tmp")
     tmp.unlink(missing_ok=True)
@@ -161,6 +179,7 @@ def _publish_duckdb(series: pd.DataFrame, meta: pd.DataFrame) -> None:
                     "qualify row_number() over (partition by series_id, period order by vintage_at desc) = 1")
         n_s = con.execute("select count(*) from series").fetchone()[0]
         n_m = con.execute("select count(*) from series_meta").fetchone()[0]
+        _carry_over_tables(con)
     finally:
         con.close()
     if n_s != len(series) or n_m != len(meta):
@@ -176,10 +195,55 @@ def _publish_duckdb(series: pd.DataFrame, meta: pd.DataFrame) -> None:
     raise RuntimeError(f"не удалось заменить {DUCKDB_FILE.name}: файл занят")
 
 
+# ------------------------------------------------------------------ разовые исправления данных
+
+CORRECTIONS_APPLIED = SERIES_DIR / "corrections_applied.json"
+
+
+def apply_corrections(corrections: list[dict] | None = None) -> list[str]:
+    """Разовые исправления ошибок разбора (configs/sources.yaml, раздел corrections). Ошибка разбора – не пересмотр данных
+    источником: версии, загруженные до bad_before, у перечисленных рядов удаляются, а исправленное значение
+    (первая версия с vintage_at >= bad_before) получает vintage_at самой ранней удалённой версии того же периода – это те
+    же наблюдения, известные с тех же дат, только разобранные верно, поэтому для бэктеста они «известны» исторически.
+    Период, которого нет в исправленной загрузке, удаляется (его значение – результат того же сбоя разбора).
+    Каждое исправление применяется один раз (id записывается в corrections_applied.json); файл источника
+    переписывается атомарно. Возвращает id применённых исправлений."""
+    if corrections is None:
+        from engine.sources import registry
+        corrections = registry.load().get("corrections") or []
+    done = json.loads(CORRECTIONS_APPLIED.read_text(encoding="utf-8")) if CORRECTIONS_APPLIED.exists() else []
+    applied = []
+    for c in corrections:
+        if c["id"] in done:
+            continue
+        series_df, meta = load_source(c["source"])
+        if series_df.empty:
+            continue
+        before = pd.Timestamp(c["bad_before"])
+        sel = series_df["series_id"].isin(c["series"])
+        bad = series_df[sel & (series_df["vintage_at"] < before)]
+        good = series_df[sel & (series_df["vintage_at"] >= before)]
+        first_bad = bad.groupby(["series_id", "period"])["vintage_at"].min().rename("first_bad")
+        fixed = (good.sort_values("vintage_at").drop_duplicates(["series_id", "period"], keep="first")
+                 .join(first_bad, on=["series_id", "period"]))
+        fixed["vintage_at"] = fixed["first_bad"].fillna(fixed["vintage_at"])
+        fixed = fixed.drop(columns="first_bad")
+        rest = series_df[sel & (series_df["vintage_at"] >= before)].drop(fixed.index)     # более поздние пересмотры остаются
+        out = pd.concat([series_df[~sel], fixed, rest], ignore_index=True)[SERIES_COLS]
+        _atomic_parquet(out, BY_SOURCE / f"{c['source']}.parquet")
+        log.warning("data_corrected  %s: удалено версий %d, исправлено периодов %d", c["id"], len(bad), len(fixed))
+        applied.append(c["id"])
+        done.append(c["id"])
+    if applied:
+        CORRECTIONS_APPLIED.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+    return applied
+
+
 def publish(cfg: dict | None = None, today=None, force: bool = False) -> dict:
     """Собрать ряды всех источников, проверить качество, опубликовать (parquet + DuckDB).
     Возвращает отчёт; при отказе (RuntimeError) прошлые файлы остаются."""
     cfg = cfg or {}
+    apply_corrections(cfg.get("corrections"))
     series_parts, meta_parts = [], []
     for f in sorted(BY_SOURCE.glob("*.parquet")):
         if f.name.endswith(".meta.parquet"):

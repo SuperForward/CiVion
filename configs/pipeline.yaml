@@ -262,6 +262,23 @@ steps:
     makes: [reports/backtest/models/predictions.parquet, reports/backtest/models/metrics.md,
             reports/backtest/models/forecast.parquet, reports/backtest/models/ensemble_members.csv]
 
+  # --- макропрогнозы (этап 3): ряды из DuckDB -> бэктест -> прогноз вперёд, сценарии, публикация в DuckDB ---
+  - name: macro_backtest
+    group: model
+    module: engine.macro.run
+    args: [backtest]
+    needs: [data/series/series.parquet]          # опубликованные ряды (publish_series); сам DuckDB не вход: его пишет macro_forecast
+    code: [engine/macro, engine/forecast/models.py, engine/forecast/foundation.py, configs/metrics.yaml, configs/foundation.yaml]
+    makes: [reports/macro/backtest_points.parquet, reports/macro/model_metrics.parquet, reports/macro/metrics.md]
+
+  - name: macro_forecast
+    group: model
+    module: engine.macro.run
+    args: [forecast]
+    needs: [data/series/series.parquet, reports/macro/backtest_points.parquet]
+    code: [engine/macro, engine/forecast/models.py, engine/forecast/foundation.py, configs/metrics.yaml, configs/foundation.yaml]
+    makes: [reports/macro/forecasts.parquet, reports/macro/scenarios.parquet]       # + таблицы forecasts, model_metrics, scenarios, macro_runs в data/civion.duckdb
+
   - name: cpd
     group: model
     module: engine.jobs.run_cpd
@@ -312,6 +329,9 @@ quality:
   # чем на 25% – иначе откат (поломка признаков или бэкенда); --force пропускает
   max_model_mae_rise: 0.25
   min_model_points: 1000
+  # макромодели (этап 3): тот же порог роста MAE у mean_all на тех же точках (target, регион, origin, горизонт),
+  # но точек у цели меньше – порог ниже
+  min_macro_points: 30
 
 schedule:
   check_every_min: 60          # как часто воркер просыпается

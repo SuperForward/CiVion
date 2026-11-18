@@ -93,8 +93,9 @@ civion/
 |---|---|
 | `series` | series_id, period, value, vintage_at (версия данных, чтобы бэктест не подглядывал в будущее) |
 | `series_meta` | series_id, name, unit, freq, geo_level, geo_code, okved, source, source_url, license, updated_at, next_expected_at |
-| `forecasts` | target_id, model, origin, horizon, period, p10, p50, p90, run_id |
-| `model_metrics` | target_id, model, horizon, mae, wape, coverage80, n_points, window |
+| `forecasts` | target_id, entity, model, origin, horizon, period, p10, p50, p90, run_id |
+| `model_metrics` | target_id, model, horizon, mae, wape, mase, coverage80, n_points, window (+ rel_prophet, n_eval_cov, cal_window, q_lo, q_hi, run_id) |
+| `scenarios` | target_id, scenario, period, value, method, run_id |
 | `niche_index` | okved, city_id, period, demand, margin_pressure, competition, pricing_window, season_phase |
 | `events` | id, published_at, source, title, url, kind, regions[], okveds[], sign, strength, confidence |
 | `tax_rules` | year, regime, param, value, valid_from, valid_to, source_url |
@@ -151,7 +152,7 @@ civion/
 
 **Готово, когда:** после `worker run --fetch` на чистой машине собираются все ✅-источники, `worker status` показывает свежесть, отключение интернета не ломает опубликованные данные.
 
-### Этап 3. Макропрогнозы — 3 недели
+### Этап 3. Макропрогнозы — 3 недели (реализовано 18.11.2026: реестр целей [configs/metrics.yaml](configs/metrics.yaml), код [engine/macro/](engine/macro/), отчёт reports/macro/metrics.md; выключенные цели и причины – в реестре)
 | цель | уровень | модели |
 |---|---|---|
 | ИПЦ: общий, продовольственный, непродовольственный, услуги, ключевые группы | Россия, регион | 14 моделей + BVAR, DFM-наукаст текущего месяца |

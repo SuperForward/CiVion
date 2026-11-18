@@ -10,6 +10,14 @@
 #
 # Проверки качества рядов – раздел quality: ряд, не прошедший их, не публикуется, остальные публикуются.
 
+# Разовые исправления ошибок разбора (engine/sources/store.py: apply_corrections, применяются один раз при публикации).
+# Версии рядов, загруженные до bad_before, удаляются, исправленные значения получают время первой загрузки.
+corrections:
+  - id: cbr_decimal_x100_2026-11-18
+    source: cbr
+    series: [cbr.key_rate, cbr.infl_yoy, cbr.infl_target, cbr.ruonia, cbr.ruonia_volume]
+    bad_before: "2026-11-18 18:00:00"       # pd.read_html читал «14,00» как 1400; исправлено в cbr.py 18.11.2026 19:32
+
 quality:
   max_jump_share: 0.05          # доля скачков месяц к месяцу больше 100% (только положительные ряды)
   jump_skip: ["weather.*", "news_rss.*", "calendar.*"]   # сезонные и счётные ряды: скачки м/м у них нормальны

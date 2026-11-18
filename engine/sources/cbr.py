@@ -31,7 +31,10 @@ def _hd_params(start_year: int, today) -> dict:
 
 def _table(raw: bytes) -> pd.DataFrame:
     """Первая таблица страницы hd_base; первая колонка (дата) остаётся строкой: «9.2026» не должно стать числом."""
-    tabs = pd.read_html(io.StringIO(raw.decode("utf-8", errors="replace")), converters={0: str})
+    # по умолчанию pandas считает запятую разделителем тысяч и читает «14,00» как 1400 (ставка хранилась ×100):
+    # запятая здесь десятичная, пробелы в тысячах убирает _num
+    tabs = pd.read_html(io.StringIO(raw.decode("utf-8", errors="replace")), converters={0: str}, decimal=",",
+                        thousands=None)
     if not tabs:
         raise SourceUnavailable("на странице ЦБ нет таблицы – вёрстка изменилась")
     return tabs[0]

@@ -209,6 +209,10 @@ def test_cbr():
     infl = series(df, "cbr.infl_yoy")
     assert infl.index.max() == pd.Timestamp("2026-09-01")              # «9.2026» разобрано как месяц, а не число
     assert "cbr.ruonia" in metas and "cbr.ruonia_volume" in metas
+    # проценты, а не «×100»: «14,00» не должно стать 1400
+    for sid in ("cbr.key_rate", "cbr.infl_yoy", "cbr.infl_target", "cbr.ruonia"):
+        v = series(df, sid)
+        assert (v > 0).all() and (v < 30).all(), (sid, v.max())
     dep = [m for m in metas.values() if m.series_id.startswith("cbr.deposits_households")]
     assert {m.geo_code for m in dep} >= {"RU", "14", "45", "88"} and all(m.unit == "млн руб." for m in dep)
 

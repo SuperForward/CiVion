@@ -1,0 +1,342 @@
+# Реестр целевых показателей этапа 3 («макропрогнозы»).
+#
+# Запуск: python -m engine.macro.run backtest | forecast   (или шаги macro_backtest / macro_forecast воркера)
+#
+# У цели: id, name (по-русски), level (country / region / city), freq (частота итогового ряда; недельные и
+# дневные ряды перед моделью агрегируются до месяца, agg), series (шаблоны series_id из DuckDB; * – любое
+# окончание), scale/offset (приведение единиц: значение * scale + offset), transform (как модель видит ряд:
+# level / log / yoy / mom; прогноз возвращается в единицах ряда), horizons, models, interval (abs – ошибка в
+# единицах ряда, rel – лог-отношение факт/прогноз), enabled и для выключенных reason.
+#
+# Горизонты – месяцы. Для каждой включённой цели считаются горизонты 1–12; в model_metrics попадают
+# horizons (1, 3, 6, 12).
+#
+
+defaults:
+  horizons: [1, 3, 6, 12]
+  forecast_horizon: 12          # вперёд считаем 1…12 месяцев
+  transform: level
+  interval: abs
+  agg: last                     # как сворачивать дневные/недельные ряды в месяц: last / mean / sum
+  min_train: 36                 # минимум месяцев истории на дату прогноза (origin)
+  n_origins: 36                 # сколько последних origin берём в бэктест (шаг 1 месяц)
+  step: 1
+  min_cal: 8                    # минимум остатков для конформного интервала (на горизонт)
+  release_lag_days: 20          # когда месяц становится известным (для vintage_at, если версий несколько)
+  level: country
+
+# Параметры моделей (общие; цель может переопределить в model_params)
+model_params:
+  ets: {seasonal_min_obs: 36}
+  sarimax: {seasonal_min_obs: 36}
+  theta: {}
+  prophet: {uncertainty_samples: 0}
+  gbm_global:
+    n_estimators: 250
+    learning_rate: 0.05
+    num_leaves: 15
+    min_child_samples: 30
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    lags: [1, 2, 3, 6, 12]
+    random_state: 42
+  var: {max_lags: 3}
+  bvar: {lags: 2, lam: 0.2, theta: 0.5, decay: 1.0, rw_vars: [key_rate]}
+
+# Национальные месячные ковариаты (признаки глобальной модели, переменные VAR / BVAR и нойкаста).
+# series – series_id в DuckDB, agg – среднее/последнее за месяц, dlog – прирост в % к прошлому месяцу.
+covariates:
+  key_rate: {series: cbr.key_rate, agg: mean}
+  usd: {series: cbr.fx.usd, agg: mean, dlog: true}
+  cny: {series: cbr.fx.cny, agg: mean, dlog: true}
+  eur: {series: cbr.fx.eur, agg: mean, dlog: true}
+  brent: {series: moex.brent_front, agg: mean, dlog: true}
+  cpi_mom: {series: rosstat.cpi_mom.total, agg: last, offset: -100}
+
+# Нойкаст ИПЦ текущего месяца (DynamicFactorMQ по недельным ценам Росстата, курсу и Brent)
+nowcast:
+  enabled: true
+  target: cpi_mom_ru
+  weekly_pattern: rosstat.cpi_week.*
+  n_origins: 24
+  factors: 1
+  factor_orders: 1
+
+targets:
+  # ------------------------------------------------------------------ инфляция
+  - id: cpi_yoy_ru
+    name: Инфляция (ИПЦ) в годовом выражении, Россия, % г/г
+    level: country
+    freq: M
+    series: [cbr.infl_yoy]
+    unit: "% г/г"
+    source: Банк России
+    n_origins: 72
+    # сезонные наивные нужны как эталон (MASE), но для медленно меняющегося г/г они дают разброс на порядок больше остальных
+    # и портят среднее: в mean_all не входят
+    ensemble_exclude: [seasonal_naive, seasonal_naive_drift]
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet, chronos, timesfm]
+    enabled: true
+
+  - id: cpi_mom_ru
+    name: ИПЦ, все товары и услуги, Россия (индекс к предыдущему месяцу, %)
+    level: country
+    freq: M
+    series: [rosstat.cpi_mom.total]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    n_origins: 72
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet, var, bvar, chronos, timesfm]
+    enabled: true
+
+  - id: cpi_mom_food_ru
+    name: ИПЦ, продовольственные товары, Россия (индекс к предыдущему месяцу, %)
+    level: country
+    freq: M
+    series: [rosstat.cpi_mom.food]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    n_origins: 72
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet, var, bvar]
+    enabled: true
+
+  - id: cpi_mom_nonfood_ru
+    name: ИПЦ, непродовольственные товары, Россия (индекс к предыдущему месяцу, %)
+    level: country
+    freq: M
+    series: [rosstat.cpi_mom.nonfood]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    n_origins: 72
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet, var, bvar]
+    enabled: true
+
+  - id: cpi_mom_services_ru
+    name: ИПЦ, услуги, Россия (индекс к предыдущему месяцу, %)
+    level: country
+    freq: M
+    series: [rosstat.cpi_mom.services]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    n_origins: 72
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet, var, bvar]
+    enabled: true
+
+  - id: cpi_mom_region
+    name: ИПЦ, все товары и услуги, по регионам (индекс к предыдущему месяцу, %)
+    level: region
+    freq: M
+    series: ["rosstat.cpi_region_mom.*"]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    min_train: 24                 # ряды с 01.2022 – всего 57 месяцев
+    n_origins: 24
+    min_cal: 30
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, theta, prophet, gbm_global]
+    covariates: [key_rate, usd, brent, cpi_mom]
+    enabled: true
+
+  - id: cpi_mom_food_region
+    name: ИПЦ, продовольственные товары, по регионам (индекс к предыдущему месяцу, %)
+    level: region
+    freq: M
+    series: ["rosstat.cpi_region_mom_food.*"]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    min_train: 24
+    n_origins: 24
+    min_cal: 30
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, theta, gbm_global]
+    covariates: [key_rate, usd, brent, cpi_mom]
+    enabled: true
+
+  - id: cpi_mom_nonfood_region
+    name: ИПЦ, непродовольственные товары, по регионам (индекс к предыдущему месяцу, %)
+    level: region
+    freq: M
+    series: ["rosstat.cpi_region_mom_nonfood.*"]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    min_train: 24
+    n_origins: 24
+    min_cal: 30
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, theta, gbm_global]
+    covariates: [key_rate, usd, brent, cpi_mom]
+    enabled: true
+
+  - id: cpi_mom_services_region
+    name: ИПЦ, услуги, по регионам (индекс к предыдущему месяцу, %)
+    level: region
+    freq: M
+    series: ["rosstat.cpi_region_mom_services.*"]
+    unit: "% к пред. месяцу"
+    source: Росстат
+    min_train: 24
+    n_origins: 24
+    min_cal: 30
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, theta, gbm_global]
+    covariates: [key_rate, usd, brent, cpi_mom]
+    enabled: true
+
+  # ------------------------------------------------------------------ доходы и рынок труда
+  - id: wage_bill_ndfl_region
+    name: НДФЛ, удержанный налоговыми агентами, по регионам – прокси фонда оплаты труда, тыс. руб. в месяц
+    level: region
+    freq: M
+    series: ["fns.1nm.ndfl_agents.*"]
+    transform: log
+    interval: rel
+    unit: "тыс. руб. за месяц"
+    source: ФНС (форма 1-НМ)
+    n_origins: 18
+    min_train: 36
+    min_cal: 30
+    max_gap: 3                    # в источнике нет месяцев 2023-01…03, 2023-09…10, 2024-01…03 (накопленные итоги ФНС):
+    fill: yoy                     # они заполняются как «тот же месяц год назад × рост г/г вокруг дыры» (только для входа моделей)
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, theta, prophet, gbm_global]
+    covariates: [key_rate, cpi_mom]
+    enabled: true
+    note: >
+      Номинальной зарплаты по регионам в данных нет; НДФЛ налоговых агентов – её денежный прокси
+      (растёт с зарплатами и занятостью, имеет бонусные пики в декабре).
+
+  - id: wage_bill_ndfl_ru
+    name: НДФЛ налоговых агентов, Россия – прокси фонда оплаты труда, тыс. руб. в месяц
+    level: country
+    freq: M
+    series: [fns.1nm.ndfl_agents.ru]
+    transform: log
+    interval: rel
+    unit: "тыс. руб. за месяц"
+    source: ФНС (форма 1-НМ)
+    n_origins: 24
+    min_train: 36
+    max_gap: 3
+    fill: yoy
+    models: [naive, seasonal_naive, seasonal_naive_drift, ets, sarimax, theta, prophet]
+    enabled: true
+
+  - id: wage_nominal_region
+    name: Номинальная начисленная зарплата по регионам, руб.
+    level: region
+    freq: M
+    series: ["emiss.wage_nominal.*"]
+    models: [seasonal_naive_drift, ets, theta, prophet, gbm_global]
+    enabled: false
+    reason: >
+      Нет данных: в DuckDB нет ряда зарплат ни из ЕМИСС (длинные ручные файлы не положены в data/raw/emiss),
+      ни из Росстата. Предлагаемая зарплата в вакансиях «Работы России» – один срез (18.11.2026), для
+      прогноза не годится. Пока вместо неё включён прокси wage_bill_ndfl_region.
+
+  - id: wage_real_region
+    name: Реальная зарплата по регионам (номинальная, делённая на ИПЦ региона)
+    level: region
+    freq: M
+    series: ["emiss.wage_nominal.*", "rosstat.cpi_region_mom.*"]
+    models: [seasonal_naive_drift, ets, theta, gbm_global]
+    enabled: false
+    reason: >
+      Зависит от номинальной зарплаты (wage_nominal_region), которой нет. Индекс цен по регионам есть
+      (cpi_mom_region): как только появятся зарплаты, реальный ряд собирается делением на цепной ИПЦ.
+
+  - id: unemployment_region
+    name: Безработица по регионам, % рабочей силы
+    level: region
+    freq: M
+    series: ["emiss.unemployment.*"]
+    models: [seasonal_naive_drift, ets, theta, prophet, gbm_global]
+    enabled: false
+    reason: >
+      Нет данных: ЕМИСС отдаёт региональные ряды только короткими квартальными выгрузками (доходы, 10 точек);
+      длинных рядов безработицы нет (ручные файлы не положены в data/raw/emiss).
+
+  - id: labour_tension_region
+    name: Напряжённость рынка труда по регионам (вакансии «Работы России» – опережающий индикатор)
+    level: region
+    freq: M
+    series: ["trudvsem.vacancies.*"]
+    models: [seasonal_naive_drift, ets, gbm_global]
+    enabled: false
+    reason: >
+      Один срез (18.11.2026, 85 регионов, по одной точке): истории нет. Коннектор копит недельные срезы –
+      цель включится, когда наберётся хотя бы 36 месяцев (или будет загружена история ЕМИСС/hh.ru).
+
+  # ------------------------------------------------------------------ потребление
+  - id: consumer_spending_region
+    name: Потребительские расходы по регионам (СберИндекс), руб.
+    level: region
+    freq: M
+    series: ["sberindex.spending.*"]
+    models: [seasonal_naive_drift, ets, prophet, gbm_global]
+    enabled: false
+    reason: >
+      Нет данных: папка data/raw/sberindex пуста (CSV СберИндекса не положены). Старый конвейер расходов по
+      МО (data/processed/spending_mo.parquet) в этом этапе не используется.
+
+  - id: retail_turnover_region
+    name: Оборот розничной торговли по регионам, млн руб.
+    level: region
+    freq: M
+    series: ["rosstat.retail_turnover.*"]
+    models: [seasonal_naive_drift, ets, theta, prophet, gbm_global]
+    enabled: false
+    reason: >
+      Нет данных: файлы Росстата Oborot_* отдают HTTP 404 (rosstat.gov.ru/storage/mediabank), в DuckDB нет ни
+      розницы, ни общепита (rosstat.retail_turnover.*, rosstat.catering_turnover) – ни по России, ни по регионам.
+
+  # ------------------------------------------------------------------ сценарии (не точечный прогноз)
+  - id: key_rate
+    name: Ключевая ставка Банка России, %
+    level: country
+    freq: D
+    kind: scenario
+    series: [cbr.key_rate]
+    unit: "% годовых"
+    source: Банк России, Мосбиржа (кривая ОФЗ)
+    enabled: true
+  - id: usd
+    name: Курс USD/RUB (официальный курс ЦБ), руб.
+    level: country
+    freq: D
+    kind: scenario
+    series: [cbr.fx.usd]
+    unit: руб.
+    source: Банк России
+    enabled: true
+  - id: cny
+    name: Курс CNY/RUB (официальный курс ЦБ), руб.
+    level: country
+    freq: D
+    kind: scenario
+    series: [cbr.fx.cny]
+    unit: руб.
+    source: Банк России
+    enabled: true
+  - id: eur
+    name: Курс EUR/RUB (официальный курс ЦБ), руб.
+    level: country
+    freq: D
+    kind: scenario
+    series: [cbr.fx.eur]
+    unit: руб.
+    source: Банк России
+    enabled: true
+  - id: brent
+    name: Нефть Brent, ближайший фьючерс Мосбиржи, USD за баррель
+    level: country
+    freq: D
+    kind: scenario
+    series: [moex.brent_front]
+    unit: USD/барр.
+    source: Мосбиржа
+    enabled: true
+
+# Сценарии (engine/macro/scenarios.py)
+scenarios:
+  horizons: 12
+  quantiles: [0.1, 0.9]
+  history_years: 8              # курсы и Brent: история для распределения доходностей (Brent на Мосбирже – с 2021 г.)
+  key_rate:
+    history_years: 3            # ставка: распределение изменений за m месяцев по последним годам
+    spread_bp: 0                # дополнительная поправка к форвардной кривой, б.п. (0 – премию за срок не вычитаем)

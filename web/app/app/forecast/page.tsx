@@ -1,7 +1,7 @@
-import { SectionPlaceholder } from "@/components/app/SectionPlaceholder";
+import { ForecastPage } from "@/components/business/ForecastPage";
 
 export const metadata = { title: "Прогноз" };
 
 export default function Page() {
-  return <SectionPlaceholder id="forecast" />;
+  return <ForecastPage />;
 }

@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 MONEY = Numeric(18, 2)
@@ -46,6 +46,9 @@ class Business(Base):
     legal_form: Mapped[str | None] = mapped_column(String(8))        # ИП / ООО
     tax_regime: Mapped[str | None] = mapped_column(String(16))
     employees: Mapped[int | None] = mapped_column(Integer)
+    region_code: Mapped[str | None] = mapped_column(String(8))       # ОКАТО региона из configs/cities.yaml
+    onboarding: Mapped[dict] = mapped_column(JSON, default=dict)     # {"step": n, "skipped": [..], "done": bool}
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)    # демо-бизнес: читают все, менять нельзя
     opened_at: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -64,12 +67,16 @@ class BusinessProfile(Base):
     cost_shares: Mapped[dict] = mapped_column(JSON, default=dict)    # закупка, логистика, аренда, ФОТ, энергия
     credit: Mapped[dict] = mapped_column(JSON, default=dict)         # сумма, ставка, плавающая?
     competitors_import_share: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+    cash_balance: Mapped[Decimal | None] = mapped_column(MONEY)      # остаток денег на счёте, ₽
+    cash_balance_at: Mapped[date | None] = mapped_column(Date)       # на какую дату остаток
+    avg_check: Mapped[Decimal | None] = mapped_column(MONEY)         # средний чек, ₽ (необязательно)
 
     business: Mapped[Business] = relationship(back_populates="profile")
 
 
 class Upload(Base):
     __tablename__ = "uploads"
+    __table_args__ = (UniqueConstraint("business_id", "sha256", name="uq_upload_business_sha"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -79,6 +86,8 @@ class Upload(Base):
     status: Mapped[str] = mapped_column(String(16), default="new")
     rows: Mapped[int] = mapped_column(Integer, default=0)
     errors: Mapped[list] = mapped_column(JSON, default=list)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)            # период данных, счёт, замечания парсера
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     business: Mapped[Business] = relationship(back_populates="uploads")

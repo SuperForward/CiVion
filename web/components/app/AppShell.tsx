@@ -9,6 +9,8 @@ import { useTheme } from "@/lib/theme";
 import { useAsync } from "@/lib/useAsync";
 import { ErrorState, Skeleton } from "@/components/ui/primitives";
 import { Icon } from "./Icon";
+import { BusinessProvider } from "./BusinessProvider";
+import { BusinessSwitcher } from "./BusinessSwitcher";
 
 const UserCtx = createContext<{ user: User; logout: () => Promise<void> } | null>(null);
 
@@ -71,9 +73,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <UserCtx.Provider value={{ user: me.data.user, logout }}>
-      <Frame user={me.data.user} pathname={pathname} logout={logout}>
-        {children}
-      </Frame>
+      <BusinessProvider>
+        <Frame user={me.data.user} pathname={pathname} logout={logout}>
+          {children}
+        </Frame>
+      </BusinessProvider>
     </UserCtx.Provider>
   );
 }
@@ -283,15 +287,7 @@ function TopBar({ user, logout }: { user: User; logout: () => Promise<void> }) {
           <i aria-hidden="true" />
           CiVion
         </Link>
-        <button
-          type="button"
-          disabled
-          title="Переключение между бизнесами появится на этапе 5"
-          className="hidden h-10 cursor-not-allowed items-center gap-2 rounded-lg border border-line px-3 text-[14px] text-ink3 sm:flex"
-        >
-          Мой бизнес
-          <span className="rounded-full bg-glass3 px-2 py-0.5 text-[11px]">скоро</span>
-        </button>
+        <BusinessSwitcher />
       </div>
       <div className="flex items-center gap-1">
         <ThemeToggle />

@@ -69,6 +69,9 @@ def main() -> None:
     r.add_argument("--fetch", action="store_true", help="сначала скачать свежие данные из интернета")
     r.add_argument("--steps", default="", help="только эти шаги, через запятую")
     r.add_argument("--trigger", default="manual", help=argparse.SUPPRESS)
+    jb = sub.add_parser("jobs", help="разбирать очередь задач бизнеса (разбор файлов, прогноз бизнеса, ночной пересчёт)")
+    jb.add_argument("--once", action="store_true", help="выполнить готовые задачи и выйти")
+    jb.add_argument("--poll", type=float, default=2.0, help="пауза между проверками очереди, с")
     sub.add_parser("loop", help="работать по расписанию (configs/pipeline.yaml → schedule)")
     sub.add_parser("status", help="состояние шагов и последние запуски")
     sub.add_parser("publish", help="только пересобрать базу для приложения")
@@ -94,7 +97,13 @@ def main() -> None:
         except runner.Busy as e:
             raise SystemExit(str(e))
         raise SystemExit(0 if res["status"] in ("ok", "warning") else 1)
-    if a.cmd == "loop":
+    if a.cmd == "jobs":
+        from engine.business import jobs
+        if a.once:
+            print(f"выполнено задач: {jobs.run_pending()}")
+        else:
+            jobs.loop(poll=a.poll)
+    elif a.cmd == "loop":
         runner.loop()
     elif a.cmd == "status":
         _status()

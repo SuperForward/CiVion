@@ -11,18 +11,19 @@ export class ApiError extends Error {
 
 type Json = Record<string, unknown> | unknown[];
 
-async function request<T>(method: string, path: string, body?: Json, signal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: Json | FormData, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   if (method !== "GET") {
     headers["X-Requested-With"] = "civion"; // защита от CSRF: сервер проверяет заголовок
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   }
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       credentials: "same-origin",
       signal,
     });
@@ -53,6 +54,9 @@ async function request<T>(method: string, path: string, body?: Json, signal?: Ab
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal),
   post: <T>(path: string, body?: Json) => request<T>("POST", path, body ?? {}),
+  patch: <T>(path: string, body: Json) => request<T>("PATCH", path, body),
+  del: <T>(path: string) => request<T>("DELETE", path),
+  postForm: <T>(path: string, form: FormData) => request<T>("POST", path, form),
 };
 
 /* ---------- типы ответов ---------- */

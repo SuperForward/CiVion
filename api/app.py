@@ -17,6 +17,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -24,6 +25,7 @@ from engine import app_service as svc
 import structlog
 
 from api.auth import router as auth_router, router_read as auth_router_read
+from api.businesses import router as business_router
 
 from engine.config import APP_NAME
 
@@ -35,7 +37,15 @@ WRITE = os.environ.get("CIVION_ALLOW_WRITE") == "1"
 async def _lifespan(_app):
     # данные грузятся в фоне при запуске сервера, а не на первом запросе страницы
     threading.Thread(target=svc.warm, name="warm", daemon=True).start()
-    yield
+    stop = threading.Event()
+    if os.environ.get("CIVION_INLINE_JOBS") == "1":
+        # разработка и e2e: очередь задач разбирается потоком внутри API (в проде – отдельный процесс: python -m worker jobs)
+        from engine.business import jobs
+        threading.Thread(target=jobs.loop, kwargs={"poll": 0.5, "stop": stop, "nightly": False}, name="jobs", daemon=True).start()
+    try:
+        yield
+    finally:
+        stop.set()
 
 
 app = FastAPI(
@@ -51,6 +61,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(auth_router_read)
+app.include_router(business_router)
 
 _FRESH = {"at": None, "checked": 0.0}
 
@@ -248,6 +259,12 @@ async def js_log(request: Request):
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    fields = ", ".join(sorted({str(e["loc"][-1]) for e in exc.errors() if e.get("loc")}))
+    return JSONResponse({"error": f"Проверьте введённые данные{f' (поля: {fields})' if fields else ''}."}, status_code=422)
 
 
 @app.exception_handler(StarletteHTTPException)

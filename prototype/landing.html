@@ -1,0 +1,987 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CiVion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="CiVion: прогноз спроса, рисков и налогов для малого и среднего бизнеса">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500&family=Inter+Tight:wght@500;600&display=swap">
+<style>
+/* Layout: фиксированная WebGL-сцена (шар, горизонт, рифлёное стекло слева) просвечивает в «прозрачных» главах;
+   тёмные главы (#03021B) наезжают на неё как шторка. */
+:root {
+  color-scheme: dark;
+  --navy: #03021b;
+  --navy-2: #0a0c2a;
+  --ink: #ffffff;
+  --ink-soft: #f2eeee;
+  --ink-2: rgba(255, 255, 255, .72);
+  --ink-3: rgba(255, 255, 255, .45);
+  --glass: rgba(255, 255, 255, .08);
+  --glass-2: rgba(255, 255, 255, .06);
+  --glass-3: rgba(255, 255, 255, .14);
+  --line: rgba(255, 255, 255, .12);
+  --black: #000000;
+  --panel: #0b0b12;
+  --panel-2: #14141d;
+  --steel: #9fb4d6;
+  --cyan: #a9d3ef;
+  --gain: #4ade80;
+  --loss: #ff8a7a;
+  --f-body: "Onest", "Segoe UI", system-ui, sans-serif;
+  --f-logo: "Inter Tight", "Onest", "Segoe UI", sans-serif;
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+  --side: clamp(16px, 2.8vw, 40px);
+}
+html { background: var(--navy); height: auto; overflow-y: auto; }
+body {
+  background: var(--navy); color: var(--ink);
+  font-family: var(--f-body); font-weight: 300; font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; overflow-x: clip; height: auto;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--navy); }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 8px; }
+h1, h2, h3, h4 { margin: 0; font-weight: 500; }
+p { margin: 0; }
+
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+.fallback { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(40vw 40vw at 70% 8%, #23345f 0, #0d1638 45%, var(--navy) 75%); }
+
+/* ---------- кнопки ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px 0 22px;
+  border-radius: 8px; font: 300 16px/1 var(--f-body); cursor: pointer; border: 0; white-space: nowrap;
+  transition: transform .4s cubic-bezier(.2,.7,.2,1), background .3s, box-shadow .4s;
+}
+.btn .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; transition: transform .4s cubic-bezier(.2,.7,.2,1); }
+.btn .ic svg { width: 12px; height: 12px; }
+.btn:hover .ic { transform: translateX(3px); }
+.btn:hover { transform: translateY(-1px); }
+.btn-black { background: var(--black); color: #fff; }
+.btn-black .ic { background: #fff; color: #000; }
+.btn-white { background: #fff; color: #000; }
+.btn-white .ic { background: #000; color: #fff; }
+.btn-ghost { background: rgba(255,255,255,.12); color: #fff; padding: 0 22px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.btn-ghost:hover { background: rgba(255,255,255,.18); }
+.btn-dark { background: rgba(3,2,27,.55); color: #fff; padding: 0 22px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.btn-lg { height: 56px; font-size: 17px; padding-left: 26px; }
+.btn-lg.btn-ghost { padding: 0 26px; }
+
+/* ---------- шапка ---------- */
+.top { position: fixed; z-index: 30; left: 0; right: 0; top: env(safe-area-inset-top, 0px); padding-left: var(--gl); padding-right: var(--gr); pointer-events: none; }
+.top-in { display: flex; align-items: center; justify-content: space-between; height: 88px; padding-inline: calc(var(--side) - 16px); }
+.logo { pointer-events: auto; font: 500 24px/1 var(--f-logo); letter-spacing: -.03em; display: flex; align-items: center; gap: 10px; }
+.logo i { width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px rgba(169,211,239,.9); }
+.navg { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 18px; border-radius: 10px;
+  background: var(--glass); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); }
+.navg a.l { padding: 10px 14px; font-size: 16px; color: #fff; opacity: .92; transition: opacity .25s; }
+.navg a.l:hover { opacity: 1; }
+.navg .btn { margin-left: 12px; height: 44px; }
+
+/* ---------- общие главы ---------- */
+main { position: relative; z-index: 2; }
+.ch { position: relative; padding-left: var(--gl); padding-right: var(--gr); }
+.in { padding-inline: calc(var(--side) - 16px); max-width: 1440px; margin: 0 auto; }
+.solid { background: var(--navy); }
+.eyebrow { font: 500 12px/1 var(--f-body); letter-spacing: .28em; text-transform: uppercase; color: var(--ink-soft); }
+.h1 { font-size: clamp(44px, 5vw, 72px); line-height: 1.04; letter-spacing: -.035em; }
+.h2 { font-size: clamp(34px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.03em; }
+.lead { font-size: clamp(17px, 1.4vw, 20px); line-height: 1.25; font-weight: 300; }
+.center { text-align: center; display: grid; justify-items: center; gap: 22px; }
+
+/* reveal: элементы видны всегда, при появлении «разворачиваются» */
+.rv { transform: translate3d(0, 28px, 0) scale(.97); opacity: .35; transition: transform 1.1s cubic-bezier(.2,.7,.2,1), opacity 1.1s cubic-bezier(.2,.7,.2,1); }
+.rv.on { transform: none; opacity: 1; }
+
+/* HERO */
+.hero { min-height: 100vh; min-height: 100svh; display: flex; }
+.hero .in { flex: 1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; align-items: end; padding-block: 140px 64px; gap: 40px; }
+.hero h1 { white-space: nowrap; }
+@media (max-width: 560px) { .hero h1 { white-space: normal; } }
+.hero-l { display: grid; gap: 22px; }
+.hero-tag { font-size: 20px; }
+.cities { display: flex; flex-wrap: wrap; gap: 8px; }
+.cities span { font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.hero-r { justify-self: end; display: grid; gap: 28px; max-width: 520px; }
+.hero-r .lead { max-width: 500px; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* SOLUTIONS — стеклянная панель с дашбордом */
+.sol { padding-block: 40px 120px; }
+.sol-card { position: relative; border-radius: 12px; background: var(--glass); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); padding: 32px 32px 32px; display: grid; gap: 56px; }
+.sol-head { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: end; }
+.sol-head .l { display: grid; gap: 28px; }
+.sol-head .l .h2 { max-width: 14ch; }
+.sol-head .lead { justify-self: end; max-width: 520px; }
+.dash-wrap { position: relative; }
+.dash-lines { position: absolute; left: -32px; right: -32px; top: 50%; transform: translateY(-50%); width: calc(100% + 64px); pointer-events: none; z-index: 0; }
+.dash { position: relative; z-index: 1; border-radius: 12px; background: var(--panel); border: 1px solid rgba(255,255,255,.06); display: grid; grid-template-columns: 210px minmax(0,1fr); overflow: hidden; min-height: 560px; }
+.d-side { border-right: 1px solid rgba(255,255,255,.06); padding: 20px 14px; display: grid; align-content: start; gap: 4px; }
+.d-logo { font: 500 17px/1 var(--f-logo); padding: 6px 10px 22px; letter-spacing: -.02em; }
+.d-nav { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14px; color: rgba(255,255,255,.62); }
+.d-nav.on { background: rgba(255,255,255,.07); color: #fff; }
+.d-nav b { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid currentColor; opacity: .8; }
+.d-nav .new { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.1); color: #fff; }
+.d-main { padding: 20px 22px 22px; display: grid; gap: 16px; min-width: 0; }
+.d-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.d-crumb { font-size: 11px; color: rgba(255,255,255,.5); }
+.d-title { font-size: 20px; font-weight: 400; }
+.d-search { display: flex; align-items: center; gap: 8px; width: 220px; max-width: 40%; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.45); font-size: 13px; }
+.d-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 14px; }
+.d-card { background: var(--panel-2); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; padding: 18px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.d-card h5 { margin: 0; font-size: 13px; font-weight: 400; color: rgba(255,255,255,.6); }
+.d-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.d-big { font-size: 34px; font-weight: 400; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.d-big small { font-size: 14px; color: var(--gain); margin-left: 8px; letter-spacing: 0; }
+.chips { display: flex; gap: 4px; }
+.chips span { font-size: 12px; padding: 5px 10px; border-radius: 99px; color: rgba(255,255,255,.6); }
+.chips span.on { background: #fff; color: #000; }
+.d-chart { width: 100%; height: 230px; display: block; }
+.d-stack { display: grid; gap: 14px; }
+.score { display: flex; align-items: baseline; gap: 8px; }
+.score b { font-size: 34px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.score span { color: rgba(255,255,255,.55); font-size: 14px; }
+.meter { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 34%; border-radius: inherit; background: linear-gradient(90deg, #6f8fc9, #a9d3ef); }
+.save { font-size: 28px; font-weight: 400; color: var(--gain); font-variant-numeric: tabular-nums; }
+.d-btn { justify-self: start; font-size: 13px; padding: 8px 14px; border-radius: 8px; background: #fff; color: #000; }
+.factors { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
+.factor { display: grid; gap: 6px; }
+.factor .n { font-size: 12px; color: rgba(255,255,255,.55); }
+.factor .v { font-size: 18px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.factor .v.loss { color: var(--loss); } .factor .v.gain { color: var(--gain); }
+.factor .s { font-size: 12px; color: rgba(255,255,255,.45); }
+
+/* SOURCES */
+.src { padding-block: 160px 220px; }
+.tiles { margin-top: 64px; display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 12px; }
+.tile { aspect-ratio: 1; max-width: 100%; border-radius: 10px; background: rgba(255,255,255,.12); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  display: grid; place-items: center; text-align: center; padding: 10px; font-size: 16px; font-weight: 400; line-height: 1.2; }
+.tile small { display: block; font-size: 11px; font-weight: 300; opacity: .75; margin-top: 6px; }
+
+/* FEATURES (тёмная глава) */
+.feat { padding-block: 120px 140px; }
+.cards3 { margin-top: 72px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 24px; max-width: 1100px; margin-inline: auto; }
+.fcard { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 16px; border-radius: 10px; background: rgba(255,255,255,.03); }
+.fcard canvas { width: 100%; aspect-ratio: 5 / 6; max-width: 100%; border-radius: 8px; display: block; background: #04031a; }
+.fcard h3 { font-size: 28px; letter-spacing: -.02em; line-height: 1.2; margin-top: 8px; }
+.fcard p { color: var(--ink-soft); }
+
+/* KEY FEATURES */
+.kf { padding-block: 40px 160px; }
+.kf-head { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: end; margin-bottom: 120px; }
+.kf-head .lead { justify-self: end; max-width: 540px; color: var(--ink-soft); }
+.kf-head .l { display: grid; gap: 22px; }
+.krow { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; max-width: 1100px; margin: 0 auto 160px; }
+.krow:last-child { margin-bottom: 0; }
+.krow.rev .ktext { order: 2; }
+.ktext { display: grid; gap: 20px; max-width: 420px; justify-self: center; }
+.ktext .h2 { font-size: clamp(32px, 3.2vw, 48px); }
+.ktext p { color: var(--ink-soft); }
+.kimg { position: relative; border-radius: 10px; overflow: hidden; }
+.kimg canvas { width: 100%; aspect-ratio: 525 / 466; max-width: 100%; display: block; }
+.kimg span { position: absolute; left: 18px; top: 16px; font-size: 15px; color: rgba(255,255,255,.3); font-variant-numeric: tabular-nums; }
+
+/* SERVICES / NICHES */
+.svc { padding-block: 140px; }
+.svc .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 680px); gap: 48px; }
+.svc-l { position: sticky; top: 140px; align-self: start; display: grid; gap: 22px; max-width: 460px; }
+.svc-r { display: grid; gap: 24px; }
+.ncard { border-radius: 8px; background: var(--glass-2); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); padding: 32px; display: grid; gap: 22px; min-width: 0; }
+.ncard h3 { font-size: 36px; letter-spacing: -.025em; line-height: 1.15; }
+.ncard p { font-size: 18px; color: var(--ink-2); max-width: 520px; }
+.season { width: 100%; height: 150px; display: block; }
+.season-legend { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,.45); font-variant-numeric: tabular-nums; }
+.ntag { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: #fff; padding: 8px 12px; border-radius: 8px; background: rgba(255,255,255,.08); justify-self: start; }
+.ntag i { width: 8px; height: 8px; border-radius: 50%; }
+
+/* BENEFITS */
+.ben { padding-block: 60px 160px; }
+.ben .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 680px); gap: 48px; }
+.ben-l { position: sticky; top: 140px; align-self: start; display: grid; gap: 22px; }
+.ben-r { display: grid; gap: 24px; }
+.bcard { border-radius: 8px; background: var(--glass-2); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); padding: 32px; min-height: 250px; display: grid; align-content: space-between; gap: 40px; }
+.bcard.white { background: #fff; color: #000; }
+.bcard b { font-size: clamp(52px, 5vw, 72px); font-weight: 500; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.bcard span { font-size: 20px; }
+.bcard small { display: block; font-size: 14px; opacity: .6; margin-top: 6px; }
+
+/* EXAMPLES (вместо отзывов) */
+.ex { padding-block: 120px 80px; }
+.cards3b { margin-top: 72px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 24px; }
+.xcard { border-radius: 8px; background: rgba(255,255,255,.03); padding: 32px; display: grid; gap: 22px; align-content: start; min-width: 0; }
+.xwho { display: flex; align-items: center; gap: 16px; }
+.xwho i { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; font-style: normal; font-size: 20px; }
+.xwho h4 { font-size: 20px; font-weight: 300; }
+.xwho p { font: 500 12px/1.2 var(--f-body); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-soft); margin-top: 6px; }
+.xcard blockquote { margin: 0; font-size: 20px; line-height: 1.3; color: var(--ink-soft); }
+.xcard blockquote strong { font-weight: 500; color: #fff; }
+
+/* PRICING */
+.pr { padding-block: 80px 200px; }
+.pcards { margin-top: 72px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 24px; }
+.pcard { border-radius: 8px; padding: 32px; display: grid; gap: 22px; align-content: start; min-width: 0; background: rgba(255,255,255,.03); }
+.pcard.hot { background: #000; }
+.pcard h3 { font-size: 28px; }
+.pcard .price { font-size: 48px; letter-spacing: -.03em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pcard .price small { font-size: 22px; font-weight: 300; }
+.pcard ul { list-style: none; margin: 0; padding: 0 0 0 18px; display: grid; gap: 14px; }
+.pcard li { position: relative; }
+.pcard.hot li::before { content: ""; position: absolute; left: -16px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+.pcard .btn { width: 100%; justify-content: center; margin-top: 18px; }
+.pcard hr { border: 0; height: 1px; background: rgba(255,255,255,.18); margin: 0; }
+
+/* CTA + FOOTER */
+.cta { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.cta .in { width: 100%; }
+.cta-top { flex: 1; display: grid; align-content: center; padding-block: 160px 60px; }
+.cta-top .in { display: grid; gap: 28px; }
+.cta h2 { font-size: clamp(44px, 5vw, 72px); line-height: 1.04; letter-spacing: -.035em; }
+.foot { padding-block: 40px calc(48px + env(safe-area-inset-bottom, 0px)); }
+.foot .in { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; }
+.foot-brand { display: grid; gap: 22px; }
+.foot-brand .logo { font-size: 26px; }
+.foot-brand p { font-size: 20px; }
+.foot-cols { display: flex; gap: 64px; }
+.foot-col { display: grid; gap: 14px; align-content: start; }
+.foot-col h4 { font-size: 20px; font-weight: 300; margin-bottom: 8px; }
+.foot-col a { font-size: 16px; }
+.foot-note { grid-column: 1 / -1; font-size: 13px; color: rgba(255,255,255,.6); }
+
+/* ---------- адаптив ---------- */
+@media (max-width: 1100px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .factors { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 900px) {
+  .navg a.l { display: none; }
+  .navg { padding: 6px; }
+  .navg .btn { margin-left: 0; }
+  .hero .in, .sol-head, .kf-head, .krow, .svc .in, .ben .in { grid-template-columns: minmax(0,1fr); }
+  .hero-r, .sol-head .lead, .kf-head .lead { justify-self: start; }
+  .krow.rev .ktext { order: 0; }
+  .ktext { justify-self: start; }
+  .svc-l, .ben-l { position: static; }
+  .cards3, .cards3b, .pcards { grid-template-columns: minmax(0,1fr); }
+  .dash { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .d-side { display: none; }
+  .d-grid { grid-template-columns: minmax(0,1fr); }
+  .d-search { display: none; }
+  .sol-card { padding: 20px; }
+  .foot .in { grid-template-columns: minmax(0,1fr); }
+  .foot-cols { gap: 40px; }
+}
+@media (max-width: 560px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .factors { grid-template-columns: minmax(0,1fr); }
+  .ncard, .bcard, .xcard, .pcard { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv { transform: none; opacity: 1; transition: none; }
+  .btn, .btn .ic { transition: none; }
+}
+</style>
+
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="fallback" hidden></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#hero" data-go><i aria-hidden="true"></i>CiVion</a>
+    <nav class="navg" aria-label="Разделы">
+      <a class="l" href="#solutions" data-go>Решение</a>
+      <a class="l" href="#features" data-go>Возможности</a>
+      <a class="l" href="#niches" data-go>Ниши</a>
+      <a class="l" href="#pricing" data-go>Тарифы</a>
+      <a class="btn btn-black" href="#start" data-go>Войти <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- 1. HERO (сцена видна) -->
+  <section class="ch hero" id="hero" data-scene="0">
+    <div class="in">
+      <div class="hero-l">
+        <h1 class="h1">Будущее бизнеса.<br>Видно заранее.</h1>
+        <p class="hero-tag">Консалтинг нового поколения.</p>
+        <div class="cities" aria-label="Города"><span>Москва</span><span>Санкт-Петербург</span><span>Казань</span><span>Екатеринбург</span></div>
+      </div>
+      <div class="hero-r">
+        <p class="lead">Считаем, как сезон, курс, ключевая ставка и налоги изменят вашу выручку, и говорим, что сделать заранее. В рублях и без терминов.</p>
+        <div class="acts">
+          <a class="btn btn-white" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+          <a class="btn btn-dark" href="#solutions" data-go>Подробнее</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SOLUTIONS: стеклянная панель с дашбордом, из-под которого выходят графики -->
+  <section class="ch sol" id="solutions" data-scene="0">
+    <div class="in">
+      <div class="sol-card rv">
+        <div class="sol-head">
+          <div class="l">
+            <div class="eyebrow">Решение</div>
+            <h2 class="h2">Весь бизнес на одном экране.</h2>
+            <div class="acts">
+              <a class="btn btn-white" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+              <a class="btn btn-ghost" href="#features" data-go>Смотреть демо</a>
+            </div>
+          </div>
+          <p class="lead">Прогноз выручки, риски и налоги собираются автоматически из официальных данных и ваших файлов. Вы видите, что будет через 1, 3, 6 и 12 месяцев.</p>
+        </div>
+
+        <div class="dash-wrap" id="dashWrap">
+          <canvas class="dash-lines" id="dashLines" aria-hidden="true"></canvas>
+          <div class="dash" role="img" aria-label="Пример экрана приложения CiVion: прогноз выручки, риск-скор, экономия на налогах и факторы риска">
+            <aside class="d-side">
+              <div class="d-logo">CiVion</div>
+              <div class="d-nav on"><b></b>Обзор</div>
+              <div class="d-nav"><b></b>Прогноз</div>
+              <div class="d-nav"><b></b>Риски</div>
+              <div class="d-nav"><b></b>Ниши <span class="new">Новое</span></div>
+              <div class="d-nav"><b></b>Налоги</div>
+              <div class="d-nav"><b></b>Данные</div>
+            </aside>
+            <div class="d-main">
+              <div class="d-top">
+                <div><div class="d-crumb">Цветочный магазин · Казань</div><div class="d-title">Обзор</div></div>
+                <div class="d-search">⌕ Поиск</div>
+              </div>
+              <div class="d-grid">
+                <div class="d-card">
+                  <div class="d-row"><h5>Выручка в месяц, прогноз</h5>
+                    <div class="chips"><span>1М</span><span>3М</span><span class="on">6М</span><span>1Г</span></div></div>
+                  <div class="d-big">1 248 300 ₽<small>+8,4%</small></div>
+                  <svg class="d-chart" id="dashChart" viewBox="0 0 600 230" preserveAspectRatio="none" aria-hidden="true"></svg>
+                </div>
+                <div class="d-stack">
+                  <div class="d-card">
+                    <h5>Риск-скор бизнеса</h5>
+                    <div class="score"><b>34</b><span>из 100 · умеренный</span></div>
+                    <div class="meter"><i></i></div>
+                  </div>
+                  <div class="d-card">
+                    <h5>Можно сэкономить на налогах</h5>
+                    <div class="save">−184 000 ₽ <span style="font-size:14px;color:rgba(255,255,255,.55)">в год</span></div>
+                    <span class="d-btn">Сравнить режимы</span>
+                  </div>
+                </div>
+              </div>
+              <div class="d-card">
+                <h5>Что влияет на маржу в ближайший квартал</h5>
+                <div class="factors">
+                  <div class="factor"><span class="n">Курс юаня</span><span class="v loss">+8%</span><span class="s">закупка дороже на 54 000 ₽</span></div>
+                  <div class="factor"><span class="n">Сезон</span><span class="v loss">−35%</span><span class="s">спрос после 8 марта</span></div>
+                  <div class="factor"><span class="n">Ключевая ставка</span><span class="v loss">16%</span><span class="s">кредит +18 000 ₽ в год</span></div>
+                  <div class="factor"><span class="n">Спрос в нише</span><span class="v gain">+6%</span><span class="s">свадьбы и мероприятия</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SOURCES (сцена видна, светлая) -->
+  <section class="ch src" id="sources" data-scene="1">
+    <div class="in center">
+      <div class="eyebrow">Источники данных</div>
+      <h2 class="h2" style="max-width:16ch">Работаем только на официальных данных.</h2>
+    </div>
+    <div class="in">
+      <div class="tiles">
+        <div class="tile rv">ФНС<small>43 формы</small></div>
+        <div class="tile rv">ЦБ РФ<small>ставка, курсы</small></div>
+        <div class="tile rv">Росстат<small>цены, зарплаты</small></div>
+        <div class="tile rv">СберИндекс<small>расходы</small></div>
+        <div class="tile rv">Мосбиржа<small>нефть, валюта</small></div>
+        <div class="tile rv">ЕМИСС<small>регионы</small></div>
+        <div class="tile rv">Работа России<small>вакансии</small></div>
+        <div class="tile rv">Новости<small>6 лент</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. FEATURES (тёмная глава-шторка) -->
+  <section class="ch solid feat" id="features" data-scene="1">
+    <div class="in center">
+      <div class="eyebrow">Возможности</div>
+      <h2 class="h2">Видеть наперёд — это просто.</h2>
+      <p class="lead" style="max-width:600px;color:var(--ink-soft)">Три вещи, которые раньше делали дорогие консультанты, теперь считаются сами.</p>
+    </div>
+    <div class="in">
+      <div class="cards3">
+        <article class="fcard rv"><canvas data-art="globe" aria-hidden="true"></canvas><h3>Прогноз спроса</h3><p>Сколько вы заработаете в каждом месяце года.</p></article>
+        <article class="fcard rv"><canvas data-art="bubble" aria-hidden="true"></canvas><h3>Риски заранее</h3><p>Курс, ставка и сезон в рублях, а не в процентах.</p></article>
+        <article class="fcard rv"><canvas data-art="wave" aria-hidden="true"></canvas><h3>Налоги без переплат</h3><p>Какой режим и форма выгоднее при вашем обороте.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. KEY FEATURES -->
+  <section class="ch solid kf" id="how" data-scene="2">
+    <div class="in">
+      <div class="kf-head">
+        <div class="l"><div class="eyebrow">Как это работает</div><h2 class="h2">Три шага до решения</h2></div>
+        <p class="lead">От ваших данных до конкретного действия с суммой в рублях.</p>
+      </div>
+      <div class="krow rv">
+        <div class="ktext"><div class="eyebrow">Шаг 1</div><h3 class="h2">Собираем данные за вас.</h3><p>ФНС, ЦБ, Росстат, СберИндекс и новости обновляются каждый день. Вы загружаете только свои продажи.</p>
+          <a class="btn btn-black" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a></div>
+        <div class="kimg"><canvas data-art="wave2" aria-hidden="true"></canvas><span>01</span></div>
+      </div>
+      <div class="krow rev rv">
+        <div class="ktext"><div class="eyebrow">Шаг 2</div><h3 class="h2">Считаем 14 моделями сразу.</h3><p>Ансамбль моделей ошибается на 43% меньше популярного Prophet. Каждая цифра идёт с честным интервалом.</p>
+          <a class="btn btn-black" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a></div>
+        <div class="kimg"><canvas data-art="globe2" aria-hidden="true"></canvas><span>02</span></div>
+      </div>
+      <div class="krow rv">
+        <div class="ktext"><div class="eyebrow">Шаг 3</div><h3 class="h2">Даём план в рублях.</h3><p>Что сделать, когда и сколько это сохранит. Без графиков, в которых надо разбираться.</p>
+          <a class="btn btn-black" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a></div>
+        <div class="kimg"><canvas data-art="bubble2" aria-hidden="true"></canvas><span>03</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. NICHES (сцена видна) -->
+  <section class="ch svc" id="niches" data-scene="2">
+    <div class="in">
+      <div class="svc-l">
+        <div class="eyebrow">Ниши</div>
+        <h2 class="h2">Под любую нишу и любой сезон.</h2>
+        <p class="lead">Ниши не заданы списком: опишите бизнес своими словами, CiVion найдёт его код ОКВЭД и похожие ниши.</p>
+      </div>
+      <div class="svc-r">
+        <article class="ncard rv">
+          <h3>Цветы и подарки</h3>
+          <p>Пик к 14 февраля и 8 марта, провал летом. Подскажем, чем закрыть лето.</p>
+          <div><svg class="season" data-season="38,62,100,58,44,40,30,28,46,50,48,74" aria-hidden="true"></svg>
+          <div class="season-legend"><span>янв</span><span>мар</span><span>май</span><span>июл</span><span>сен</span><span>ноя</span></div></div>
+          <span class="ntag"><i style="background:var(--gain)"></i>Смежная ниша: оформление мероприятий</span>
+        </article>
+        <article class="ncard rv">
+          <h3>Кафе и кофейни</h3>
+          <p>Спрос растёт с похолоданием и в декабре. Летом выручку держат веранда и холодные напитки.</p>
+          <div><svg class="season" data-season="62,58,60,56,58,64,60,58,66,74,82,100" aria-hidden="true"></svg>
+          <div class="season-legend"><span>янв</span><span>мар</span><span>май</span><span>июл</span><span>сен</span><span>ноя</span></div></div>
+          <span class="ntag"><i style="background:var(--gain)"></i>Окно для повышения цены: октябрь</span>
+        </article>
+        <article class="ncard rv">
+          <h3>Ремонт и стройматериалы</h3>
+          <p>Сезон с апреля по сентябрь. При высокой ставке спрос на крупные заказы падает первым.</p>
+          <div><svg class="season" data-season="30,34,52,74,92,100,96,90,78,56,40,32" aria-hidden="true"></svg>
+          <div class="season-legend"><span>янв</span><span>мар</span><span>май</span><span>июл</span><span>сен</span><span>ноя</span></div></div>
+          <span class="ntag"><i style="background:var(--loss)"></i>Риск: ставка выше 16%</span>
+        </article>
+        <article class="ncard rv">
+          <h3>Бытовые услуги</h3>
+          <p>Ровный спрос с пиками перед праздниками. Главный риск — рост зарплат мастеров.</p>
+          <div><svg class="season" data-season="70,66,74,72,70,64,58,60,72,74,76,96" aria-hidden="true"></svg>
+          <div class="season-legend"><span>янв</span><span>мар</span><span>май</span><span>июл</span><span>сен</span><span>ноя</span></div></div>
+          <span class="ntag"><i style="background:var(--cyan)"></i>Зарплаты в регионе: +11% за год</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. BENEFITS -->
+  <section class="ch ben" id="benefits" data-scene="2">
+    <div class="in">
+      <div class="ben-l">
+        <div class="eyebrow">Результат</div>
+        <h2 class="h2">Понятно. Честно. Вовремя.<br>Добро пожаловать в CiVion.</h2>
+      </div>
+      <div class="ben-r">
+        <div class="bcard white rv"><b>−184 000 ₽</b><span>Экономия на налогах в год<small>пример: ООО на УСН 15% → ИП на патенте</small></span></div>
+        <div class="bcard rv"><b>+12%</b><span>Маржа после пересмотра закупок<small>пример: закупка до роста юаня</small></span></div>
+        <div class="bcard rv"><b>−43%</b><span>Ошибка прогноза против Prophet<small>ансамбль из 14 моделей</small></span></div>
+        <div class="bcard rv"><b>24 ч</b><span>Между обновлениями данных<small>ставки, курсы, отчёты ФНС</small></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. EXAMPLES -->
+  <section class="ch solid ex" id="examples" data-scene="3">
+    <div class="in center">
+      <div class="eyebrow">Примеры уведомлений</div>
+      <h2 class="h2">Как CiVion говорит с вами.</h2>
+    </div>
+    <div class="in">
+      <div class="cards3b">
+        <article class="xcard rv">
+          <div class="xwho"><i style="background:rgba(255,138,122,.16);color:var(--loss)">↓</i><div><h4>Сезон</h4><p>Цветы · Казань</p></div></div>
+          <blockquote>«После 8 марта спрос упадёт на 35%. Это <strong>−120 000 ₽</strong> в апреле. Запустите подписку на букеты для офисов до конца марта.»</blockquote>
+        </article>
+        <article class="xcard rv">
+          <div class="xwho"><i style="background:rgba(169,211,239,.16);color:var(--cyan)">¥</i><div><h4>Курс</h4><p>Импорт · Москва</p></div></div>
+          <blockquote>«Юань вырастет на 8% за квартал. Закупка подорожает на <strong>54 000 ₽</strong>. Купите упаковку сейчас, пока курс ниже прогноза.»</blockquote>
+        </article>
+        <article class="xcard rv">
+          <div class="xwho"><i style="background:rgba(74,222,128,.16);color:var(--gain)">₽</i><div><h4>Налоги</h4><p>Услуги · Екатеринбург</p></div></div>
+          <blockquote>«При вашем обороте патент выгоднее упрощёнки. Экономия <strong>184 000 ₽</strong> в год. Расчёт займёт две минуты.»</blockquote>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. PRICING -->
+  <section class="ch solid pr" id="pricing" data-scene="3">
+    <div class="in center">
+      <div class="eyebrow">Тарифы</div>
+      <h2 class="h2">Тариф под любой масштаб.</h2>
+    </div>
+    <div class="in">
+      <div class="pcards">
+        <article class="pcard rv">
+          <h3>Старт</h3><p>Для одной точки и первого знакомства.</p>
+          <div class="price">990 ₽<small>/мес</small></div>
+          <ul><li>1 бизнес, 1 город</li><li>Прогноз на 3 месяца</li><li>Риски и сезонность</li><li>Уведомления в Telegram</li></ul>
+          <a class="btn btn-black" href="#start" data-go>Начать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+        </article>
+        <article class="pcard hot rv">
+          <h3>Бизнес</h3><p>Для растущей компании с закупками.</p>
+          <div class="price">2 490 ₽<small>/мес</small></div>
+          <hr>
+          <ul><li>До 3 точек</li><li>Прогноз на 12 месяцев</li><li>Налоговый калькулятор</li><li>Подбор смежных ниш</li></ul>
+          <a class="btn btn-white" href="#start" data-go>Выбрать <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+        </article>
+        <article class="pcard rv">
+          <h3>Сеть</h3><p>Для сетей и нескольких регионов.</p>
+          <div class="price">5 990 ₽<small>/мес</small></div>
+          <ul><li>Без ограничения точек</li><li>Сравнение городов</li><li>Отчёт для банка и инвестора</li><li>Персональная настройка</li></ul>
+          <a class="btn btn-black" href="#start" data-go>Связаться <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. CTA + FOOTER (сцена видна, светлая, горизонт снизу) -->
+  <section class="ch cta" id="start" data-scene="3">
+    <div class="cta-top">
+      <div class="in">
+        <h2>Растите вместе с CiVion.<br>Начните сегодня.</h2>
+        <div class="acts">
+          <a class="btn btn-black btn-lg" href="#start" id="enterApp">Перейти в приложение <span class="ic" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+          <a class="btn btn-ghost btn-lg" href="#solutions" data-go>Подробнее</a>
+        </div>
+      </div>
+    </div>
+    <footer class="foot">
+      <div class="in">
+        <div class="foot-brand">
+          <div class="logo"><i aria-hidden="true"></i>CiVion</div>
+          <p>hello@civion.ru</p>
+        </div>
+        <div class="foot-cols">
+          <div class="foot-col"><h4>Меню</h4><a href="#solutions" data-go>Решение</a><a href="#features" data-go>Возможности</a><a href="#niches" data-go>Ниши</a><a href="#pricing" data-go>Тарифы</a></div>
+          <div class="foot-col"><h4>Связь</h4><a href="#start">Telegram</a><a href="#start">ВКонтакте</a><a href="#start">Почта</a></div>
+        </div>
+        <p class="foot-note">© 2026 CiVion. Прототип: цифры в примерах и тарифы условные.</p>
+      </div>
+    </footer>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var small = window.innerWidth < 760;
+
+  /* ---------- навигация: якоря и пробел ---------- */
+  var chapters = Array.prototype.slice.call(document.querySelectorAll("main > section"));
+  function topOf(el) { return el.getBoundingClientRect().top + window.scrollY; }
+  function go(y) { window.scrollTo({ top: Math.max(0, y), behavior: reduce ? "auto" : "smooth" }); }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-go]"), function (a) {
+    a.addEventListener("click", function (e) {
+      var id = (a.getAttribute("href") || "").slice(1), el = document.getElementById(id);
+      if (el) { e.preventDefault(); go(topOf(el)); }
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.code !== "Space") return;
+    if (e.target.closest && e.target.closest("input, textarea, select, button, a, [contenteditable]")) return;
+    e.preventDefault();
+    var y = window.scrollY, tops = chapters.map(topOf), t = null, i;
+    if (e.shiftKey) { for (i = tops.length - 1; i >= 0; i--) if (tops[i] < y - 8) { t = tops[i]; break; } }
+    else { for (i = 0; i < tops.length; i++) if (tops[i] > y + 8) { t = tops[i]; break; } }
+    if (t !== null) go(t);
+  });
+  document.getElementById("enterApp").addEventListener("click", function (e) { e.preventDefault(); });
+
+  /* ---------- появление блоков ---------- */
+  var rv = document.querySelectorAll(".rv");
+  if ("IntersectionObserver" in window && !reduce) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("on"); io.unobserve(en.target); } });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+    Array.prototype.forEach.call(rv, function (el) { io.observe(el); });
+  } else Array.prototype.forEach.call(rv, function (el) { el.classList.add("on"); });
+
+  /* ---------- курсор ---------- */
+  var mx = 0, my = 0, smx = 0, smy = 0;
+  window.addEventListener("pointermove", function (e) {
+    mx = e.clientX / window.innerWidth * 2 - 1; my = e.clientY / window.innerHeight * 2 - 1;
+  }, { passive: true });
+
+  /* ---------- график в дашборде ---------- */
+  (function () {
+    var svg = document.getElementById("dashChart"); if (!svg) return;
+    var hist = [52, 55, 49, 58, 62, 60, 66, 63, 70, 68, 74, 72, 79, 76, 82];
+    var fc = [84, 86, 83, 89, 91, 94];
+    var W = 600, H = 230, n = hist.length + fc.length - 1;
+    function X(i) { return i / n * W; } function Y(v) { return H - 18 - (v - 40) / 60 * (H - 40); }
+    var d = "M" + X(0) + " " + Y(hist[0]); for (var i = 1; i < hist.length; i++) d += " L" + X(i) + " " + Y(hist[i]);
+    var area = d + " L" + X(hist.length - 1) + " " + H + " L0 " + H + " Z";
+    var j0 = hist.length - 1, f = "M" + X(j0) + " " + Y(hist[j0]), up = "", lo = "";
+    for (var k = 0; k < fc.length; k++) { var jj = j0 + k + 1, s = 2 + k * 1.6; f += " L" + X(jj) + " " + Y(fc[k]); up += (k ? " L" : "M") + X(jj) + " " + Y(fc[k] + s); lo = " L" + X(jj) + " " + Y(fc[k] - s) + lo; }
+    var band = "M" + X(j0) + " " + Y(hist[j0]) + " " + up.replace(/^M/, "L") + lo + " Z";
+    var grid = ""; for (var g = 0; g < 4; g++) { var gy = 20 + g * 60; grid += '<line x1="0" x2="600" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.06)"/>'; }
+    svg.innerHTML = '<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
+      grid + '<path d="' + area + '" fill="url(#ga)"/><path d="' + band + '" fill="rgba(169,211,239,.12)"/>' +
+      '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>' +
+      '<path d="' + f + '" fill="none" stroke="#a9d3ef" stroke-width="1.6" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>' +
+      '<line x1="' + X(j0) + '" x2="' + X(j0) + '" y1="10" y2="' + H + '" stroke="rgba(255,255,255,.18)" stroke-dasharray="2 4"/>' +
+      '<text x="' + (X(j0) + 8) + '" y="22" fill="rgba(255,255,255,.5)" font-size="11" font-family="Onest, sans-serif">прогноз</text>';
+  })();
+
+  /* ---------- сезонные кривые ниш ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll("svg.season"), function (svg) {
+    var v = svg.getAttribute("data-season").split(",").map(Number), W = 600, H = 150;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("preserveAspectRatio", "none");
+    function X(i) { return i / 11 * W; } function Y(x) { return H - 10 - x / 100 * (H - 26); }
+    var d = "M" + X(0) + " " + Y(v[0]);
+    for (var i = 1; i < 12; i++) { var cx = (X(i - 1) + X(i)) / 2; d += " C" + cx + " " + Y(v[i - 1]) + " " + cx + " " + Y(v[i]) + " " + X(i) + " " + Y(v[i]); }
+    var peak = v.indexOf(Math.max.apply(null, v));
+    svg.innerHTML = '<defs><linearGradient id="sg' + peak + v[0] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d3ef" stop-opacity=".28"/><stop offset="1" stop-color="#a9d3ef" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + ' L' + W + ' ' + H + ' L0 ' + H + ' Z" fill="url(#sg' + peak + v[0] + ')"/>' +
+      '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>' +
+      '<circle cx="' + X(peak) + '" cy="' + Y(v[peak]) + '" r="4" fill="#fff"/>';
+  });
+
+  /* ---------- иллюстрации в карточках (рисуются один раз) ---------- */
+  function rng(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+  function art(cv) {
+    var kind = cv.getAttribute("data-art"), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var R = rng(kind.length * 977 + 13);
+    var bg = c.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#05041f"); bg.addColorStop(1, "#02021a");
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    // далёкая планета в углу
+    c.save(); c.beginPath(); c.arc(W * 1.02, -H * 0.02, W * 0.26, 0, Math.PI * 2);
+    var pg = c.createRadialGradient(W * 0.9, H * 0.12, 2, W * 1.02, -H * 0.02, W * 0.26);
+    pg.addColorStop(0, "#0b1b4a"); pg.addColorStop(.92, "#071233"); pg.addColorStop(1, "#5b8be0");
+    c.fillStyle = pg; c.fill(); c.restore();
+    c.strokeStyle = "rgba(120,170,255,.55)"; c.lineWidth = 1.2; c.beginPath(); c.arc(W * 1.02, -H * 0.02, W * 0.26, Math.PI * 0.5, Math.PI * 1.05); c.stroke();
+    c.globalCompositeOperation = "lighter";
+    function dot(x, y, r, a) { c.fillStyle = "rgba(90,150,255," + a + ")"; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); }
+    function globe(cx, cy, rad, n, glass) {
+      var g = c.createRadialGradient(cx, cy, rad * .2, cx, cy, rad * 1.4); g.addColorStop(0, "rgba(40,90,220,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, rad * 1.4, 0, 6.283); c.fill();
+      var gold = Math.PI * (3 - Math.sqrt(5));
+      for (var i = 0; i < n; i++) {
+        var y = 1 - i / (n - 1) * 2, r = Math.sqrt(1 - y * y), th = gold * i, x = Math.cos(th) * r, z = Math.sin(th) * r;
+        if (z < -0.05) continue;
+        var land = Math.sin(x * 5.1 + y * 2.3) + Math.cos(y * 6.2 - x * 1.7) * 0.8 + Math.sin(th * 0.7) * 0.3;
+        if (land < 0.15) continue;
+        var lit = 0.25 + 0.75 * Math.max(0, (-x * 0.5 + y * 0.3 + z * 0.8));
+        dot(cx + x * rad, cy - y * rad, 0.6 + lit * 1.1, 0.15 + lit * 0.75);
+      }
+      if (glass) {
+        c.globalCompositeOperation = "source-over";
+        c.strokeStyle = "rgba(200,225,255,.55)"; c.lineWidth = 1.4; c.beginPath(); c.arc(cx, cy, rad * 1.32, Math.PI * 1.05, Math.PI * 1.55); c.stroke();
+        c.strokeStyle = "rgba(120,170,255,.35)"; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, rad * 1.32, 0, 6.283); c.stroke();
+        var hg = c.createRadialGradient(cx - rad * .5, cy - rad * .7, 1, cx - rad * .5, cy - rad * .7, rad * .9); hg.addColorStop(0, "rgba(255,255,255,.18)"); hg.addColorStop(1, "rgba(255,255,255,0)");
+        c.fillStyle = hg; c.beginPath(); c.arc(cx, cy, rad * 1.32, 0, 6.283); c.fill();
+        c.globalCompositeOperation = "lighter";
+        for (var e = 0; e < 3; e++) { c.strokeStyle = "rgba(90,150,255," + (0.35 - e * 0.08) + ")"; c.setLineDash([2, 5]); c.beginPath(); c.ellipse(cx, cy + rad * .1, rad * (1.6 + e * .22), rad * (.32 + e * .06), 0, 0, 6.283); c.stroke(); }
+        c.setLineDash([]);
+      }
+    }
+    function wave(lines, density) {
+      for (var l = 0; l < lines; l++) {
+        var phase = R() * 6, amp = H * (0.05 + R() * 0.07), base = H * (0.52 + (l - lines / 2) * 0.012);
+        for (var i = 0; i < density; i++) {
+          var x = i / density * W, y = base + Math.sin(x / W * 6.2 + phase) * amp + Math.sin(x / W * 15 + phase * 2) * amp * 0.25;
+          var a = 0.08 + Math.pow(Math.sin(i / density * Math.PI), 2) * 0.5;
+          dot(x, y + (R() - .5) * 4, 0.5 + R() * 1.1, a);
+        }
+      }
+      for (var s = 0; s < 260; s++) dot(R() * W, H * 0.3 + R() * H * 0.6, R() * 0.9, R() * 0.4);
+    }
+    if (kind === "globe" || kind === "globe2") globe(W * 0.5, H * (kind === "globe" ? 0.62 : 0.55), Math.min(W, H) * (kind === "globe" ? 0.4 : 0.33), kind === "globe" ? 1600 : 2200, false);
+    if (kind === "bubble" || kind === "bubble2") globe(W * 0.5, H * 0.55, Math.min(W, H) * 0.24, 1100, true);
+    if (kind === "wave" || kind === "wave2") wave(kind === "wave" ? 18 : 26, kind === "wave" ? 160 : 260);
+    c.globalCompositeOperation = "source-over";
+  }
+  var arts = Array.prototype.slice.call(document.querySelectorAll("canvas[data-art]"));
+  function drawArts() { arts.forEach(art); }
+  drawArts();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawArts);
+  var artTimer = null; window.addEventListener("resize", function () { clearTimeout(artTimer); artTimer = setTimeout(drawArts, 200); });
+
+  /* ---------- графики выходят из-под панели дашборда ---------- */
+  var lines = (function () {
+    var cv = document.getElementById("dashLines"), wrap = document.getElementById("dashWrap");
+    var ctx = cv.getContext("2d"), dpr = 1, W = 0, H = 0, PH = 0, ext = 0, last = -1, series = [];
+    function walk(seed, n, smooth, waves) {
+      var R = rng(seed), v = 0, out = [];
+      for (var i = 0; i < n; i++) { v = v * smooth + (R() - .5) * 0.5; var x = i / (n - 1); out.push(Math.sin(x * Math.PI * waves + seed) * 0.55 + v * 0.6); }
+      var m = 0; out.forEach(function (o) { m = Math.max(m, Math.abs(o)); }); return out.map(function (o) { return o / m; });
+    }
+    function size() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      PH = wrap.offsetHeight; ext = Math.min(260, window.innerHeight * 0.28);
+      W = cv.clientWidth; H = PH + ext * 2 + 20;
+      cv.style.height = H + "px";
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      series = [
+        { p: walk(7, 260, .9, 3.4), col: "rgba(255,255,255,.9)", w: 1.6, k: 1 },
+        { p: walk(19, 220, .86, 2.6), col: "rgba(169,211,239,.85)", w: 1.4, k: .85 },
+        { p: walk(31, 200, .8, 4.2), col: "rgba(111,143,201,.8)", w: 1.2, k: .7 }
+      ];
+      last = -1;
+    }
+    function draw(v) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      var cy = H / 2, half = PH / 2;
+      for (var s = 0; s < series.length; s++) {
+        var S = series[s], n = S.p.length; ctx.beginPath();
+        for (var i = 0; i < n; i++) {
+          var x = i / (n - 1) * W, a = (half * 0.82 + ext * v) * S.k, y = cy - S.p[i] * a;
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.strokeStyle = S.col; ctx.lineWidth = S.w; ctx.stroke();
+      }
+    }
+    size(); window.addEventListener("resize", size);
+    return function () {
+      var r = wrap.getBoundingClientRect(), vh = window.innerHeight;
+      var d = Math.abs((r.top + r.height / 2) - vh / 2) / (vh * 0.75);
+      var v = reduce ? 1 : Math.max(0, Math.min(1, 1 - d));
+      v = v * v * (3 - 2 * v);
+      if (Math.abs(v - last) > 0.002) { last = v; draw(v); }
+    };
+  })();
+
+  /* ---------- WebGL-сцена ---------- */
+  var G = null;
+  try { G = initGL(); } catch (err) { G = null; }
+  if (!G) document.querySelector(".fallback").hidden = false;
+
+  function hex(h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; }
+
+  function initGL() {
+    var THREE = window.THREE; if (!THREE) return null;
+    var canvas = document.getElementById("stage");
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    if (!renderer.getContext()) return null;
+    var dpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75);
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100); camera.position.z = 6;
+
+    var sphereMat = function () {
+      return new THREE.ShaderMaterial({
+        uniforms: { uLight: { value: new THREE.Vector3(-0.55, 0.45, 0.7) }, uBase: { value: new THREE.Color("#02051a") }, uLit: { value: new THREE.Color("#1a2c5e") }, uRim: { value: new THREE.Color("#7fb8d4") }, uRimK: { value: 0.85 } },
+        vertexShader: "varying vec3 vN; varying vec3 vWN; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vWN = normalize(mat3(modelMatrix)*normal); vec4 mv = modelViewMatrix*vec4(position,1.0); vP = mv.xyz; gl_Position = projectionMatrix*mv; }",
+        fragmentShader: [
+          "uniform vec3 uLight, uBase, uLit, uRim; uniform float uRimK; varying vec3 vN; varying vec3 vWN; varying vec3 vP;",
+          "void main(){",
+          "  vec3 L = normalize(uLight); vec3 N = normalize(vWN);",
+          "  float ndl = dot(N, L);",
+          "  float diff = smoothstep(-0.15, 1.0, ndl);",
+          "  vec3 V = normalize(-vP); float fr = pow(1.0 - max(dot(normalize(vN), V), 0.0), 2.6);",
+          "  vec3 col = mix(uBase, uLit, diff * diff * 0.9);",
+          "  float glow = pow(max(dot(N, normalize(L + vec3(0.0,0.0,1.0))), 0.0), 6.0);",
+          "  col += uLit * glow * 0.35;",
+          "  float rimSide = smoothstep(-0.45, 0.35, dot(N, normalize(vec3(-L.x, -L.y*1.2, 0.2))));",
+          "  col += uRim * fr * (0.35 + 0.9 * rimSide) * uRimK;",
+          "  gl_FragColor = vec4(col, 1.0);",
+          "}"
+        ].join("\n")
+      });
+    };
+    var orb = new THREE.Group(); scene.add(orb);
+    var sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 96), sphereMat()); orb.add(sphere);
+
+    /* кольца из частиц вокруг шара */
+    var N = small ? 5000 : 11000;
+    var pos = new Float32Array(N * 3), rnd = new Float32Array(N);
+    for (var i = 0; i < N; i++) {
+      var ring = Math.random() < 0.62 ? 0 : 1;
+      var a = Math.random() * Math.PI * 2;
+      var r = ring === 0 ? 1.42 + Math.pow(Math.random(), 1.8) * 0.34 : 1.95 + Math.pow(Math.random(), 2.2) * 0.12;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = (Math.random() - 0.5) * 0.018; pos[i * 3 + 2] = Math.sin(a) * r;
+      rnd[i] = Math.random();
+    }
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    rg.setAttribute("aRand", new THREE.BufferAttribute(rnd, 1));
+    var rU = { uPR: { value: dpr }, uTime: { value: 0 }, uLight: sphere.material.uniforms.uLight, uAlpha: { value: 1 } };
+    var rings = new THREE.Points(rg, new THREE.ShaderMaterial({
+      uniforms: rU, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+      vertexShader: [
+        "attribute float aRand; uniform float uPR, uTime; uniform vec3 uLight; varying float vA;",
+        "void main(){",
+        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "  gl_PointSize = (9.0 + aRand * 14.0) * uPR / -mv.z;",
+        "  vec3 wp = (modelMatrix * vec4(position,1.0)).xyz;",
+        "  float lit = 0.35 + 0.65 * smoothstep(-1.5, 1.5, dot(normalize(wp), normalize(uLight)) * 1.5);",
+        "  vA = (0.4 + aRand * 0.6) * lit * (0.75 + 0.25 * sin(uTime * 1.3 + aRand * 40.0));",
+        "}"
+      ].join("\n"),
+      fragmentShader: "uniform float uAlpha; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vec3(0.78,0.88,1.0), smoothstep(0.5, 0.0, d) * vA * uAlpha); }"
+    }));
+    rings.rotation.set(1.22, 0, 0.36);
+    var ringSpin = new THREE.Group(); ringSpin.add(rings); orb.add(ringSpin);
+
+    var rt = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: true });
+    var post = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    var cU = {
+      tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uPR: { value: dpr }, uTime: rU.uTime,
+      uBgA: { value: new THREE.Vector3() }, uBgB: { value: new THREE.Vector3() }, uBeamC: { value: new THREE.Vector3() },
+      uBeam: { value: 0 }, uGlass: { value: 0.5 }, uRib: { value: 1 }, uGrain: { value: 0.05 },
+      uPc: { value: new THREE.Vector2(0, -9) }, uPr: { value: 1 }, uLight2: { value: new THREE.Vector2(-0.4, 1.0) }
+    };
+    post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: cU, depthTest: false, depthWrite: false,
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: [
+        "uniform sampler2D tScene; uniform vec2 uRes; uniform float uPR, uTime, uBeam, uGlass, uRib, uGrain;",
+        "uniform vec3 uBgA, uBgB, uBeamC; uniform vec2 uPc, uLight2; uniform float uPr; varying vec2 vUv;",
+        "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }",
+        "vec3 bgAt(vec2 uv){",
+        "  float t = clamp(uv.y * 0.75 + (1.0 - uv.x) * 0.25, 0.0, 1.0);",
+        "  vec3 c = mix(uBgB, uBgA, smoothstep(0.0, 1.0, t));",
+        "  float bc = dot(uv - vec2(0.0, 1.0), normalize(vec2(0.78, -1.0)));",
+        "  c += uBeamC * uBeam * exp(-pow((bc - 0.22) / 0.11, 2.0));",
+        "  c += uBeamC * uBeam * 0.45 * exp(-pow((bc - 0.42) / 0.06, 2.0));",
+        /* горизонт-планета: большой круг в экранных координатах */
+        "  float asp = uRes.x / uRes.y;",
+        "  vec2 p = vec2((uv.x - 0.5) * asp, uv.y - 0.5);",
+        "  vec2 dp = p - uPc; float d = length(dp) - uPr;",
+        "  vec2 n = normalize(dp); float lit = dot(n, normalize(uLight2));",
+        "  vec3 body = mix(vec3(0.012,0.03,0.10), vec3(0.07,0.13,0.28), smoothstep(-0.6, 1.0, lit) * smoothstep(-0.35, 0.0, d));",
+        "  float aa = 1.5 / uRes.y;",
+        "  float inside = 1.0 - smoothstep(-aa, aa, d);",
+        "  c = mix(c, body, inside);",
+        "  float rim = exp(d * 55.0) * inside * (0.25 + 0.75 * smoothstep(-0.2, 0.9, lit));",
+        "  c += vec3(0.45, 0.72, 0.86) * rim * 0.75;",
+        "  c += vec3(0.45, 0.72, 0.86) * exp(-abs(d) * 160.0) * 0.35 * smoothstep(-0.3, 0.8, lit);",
+        "  return c;",
+        "}",
+        "void main(){",
+        "  float glass = (1.0 - smoothstep(uGlass - 0.004, uGlass + 0.004, vUv.x)) * uRib;",
+        "  float w = 44.0 * uPR;",
+        "  float f = fract(gl_FragCoord.x / w);",
+        "  vec2 uv = vUv + vec2((f - 0.5) * 0.055 * glass, 0.0);",
+        "  float px = glass * 2.5 * uPR / uRes.x;",
+        "  vec4 s = texture2D(tScene, uv) * 0.4 + texture2D(tScene, uv + vec2(px, 0.0)) * 0.3 + texture2D(tScene, uv - vec2(px, 0.0)) * 0.3;",
+        "  vec3 col = bgAt(uv) * (1.0 - clamp(s.a, 0.0, 1.0)) + s.rgb;",
+        "  float shade = 0.84 + 0.26 * smoothstep(0.0, 0.85, f) - 0.2 * smoothstep(0.86, 1.0, f);",
+        "  col *= mix(1.0, shade, glass);",
+        "  col += glass * 0.035 * smoothstep(0.95, 1.0, f);",
+        "  vec2 q = vUv - 0.5; col *= 1.0 - dot(q, q) * 0.35;",
+        "  col += (hash(gl_FragCoord.xy + fract(uTime * 7.0) * 113.0) - 0.5) * uGrain;",
+        "  gl_FragColor = vec4(col, 1.0);",
+        "}"
+      ].join("\n")
+    })));
+
+    var sw = -1, sh = -1;
+    function resize() {
+      var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight); sw = window.innerWidth; sh = window.innerHeight;
+      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      rt.setSize(Math.floor(w * dpr), Math.floor(h * dpr));
+      cU.uRes.value.set(w * dpr, h * dpr); cU.uPR.value = dpr; rU.uPR.value = dpr;
+    }
+    resize(); window.addEventListener("resize", resize);
+    return { THREE: THREE, renderer: renderer, scene: scene, camera: camera, rt: rt, post: post, oc: oc, orb: orb, sphere: sphere, ringSpin: ringSpin, rU: rU, cU: cU,
+      ensure: function () { if (sw !== window.innerWidth || sh !== window.innerHeight) resize(); },
+      lower: function () { dpr = 1; resize(); } };
+  }
+
+  /* сцены: 0 — hero (тёмная, луч), 1 — источники (светлая сталь), 2 — ниши/результат (тёмная), 3 — финал (светлая, горизонт) */
+  function scenes(hw, hh) {
+    var m = window.innerWidth < 900, asp = window.innerWidth / Math.max(1, window.innerHeight);
+    return [
+      /* px, py, pr — горизонт в долях высоты экрана (центр экрана = 0,0) */
+      { x: m ? hw * .35 : hw * .42, y: hh * .74, r: m ? .78 : 1.12, px: asp * .5 + .25, py: -1.32, pr: 1.0, a: "#111b42", b: "#050a24", c: "#34508c", beam: .5, glass: m ? .62 : .5, ringA: 1 },
+      { x: 0, y: -hh * 1.02, r: m ? 1.1 : 1.55, px: asp * .5 + .25, py: -3.5, pr: 1.0, a: "#8495b6", b: "#4d5e86", c: "#c9d6ee", beam: .18, glass: m ? .62 : .5, ringA: .9 },
+      { x: m ? hw * .5 : hw * .78, y: -hh * .05, r: m ? .9 : 1.3, px: -asp * .5 - .4, py: -3.5, pr: 1.0, a: "#142049", b: "#040922", c: "#34548f", beam: .4, glass: m ? .62 : .48, ringA: 1 },
+      { x: m ? 0 : hw * .2, y: hh * .72, r: m ? .85 : 1.05, px: 0, py: -3.25, pr: 3.0, a: "#97a6c3", b: "#6a7a9c", c: "#dbe4f5", beam: .12, glass: m ? .62 : .48, ringA: .75 }
+    ];
+  }
+  var keys = ["x", "y", "r", "px", "py", "pr", "beam", "glass", "ringA"], ckeys = ["a", "b", "c"];
+  var cur = null, target = null;
+
+  function activeScene() {
+    var mid = window.innerHeight * 0.5, best = 0;
+    for (var i = 0; i < chapters.length; i++) {
+      var r = chapters[i].getBoundingClientRect();
+      if (r.top <= mid && r.bottom > mid) { best = +chapters[i].getAttribute("data-scene"); break; }
+    }
+    return best;
+  }
+
+  var start = performance.now(), last = start, slow = 0, seen = 0, lowered = false;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (document.hidden) return;
+    lines();
+    if (!G) return;
+    if (window.innerWidth < 2 || window.innerHeight < 2) return;
+    G.ensure();
+    var t = (now - start) / 1000;
+    G.rU.uTime.value = t;
+    var hh = Math.tan(G.THREE.MathUtils.degToRad(17.5)) * 6, hw = hh * G.camera.aspect;
+    var S = scenes(hw, hh)[activeScene()];
+    if (!cur) {
+      cur = {}; keys.forEach(function (k) { cur[k] = S[k]; }); ckeys.forEach(function (k) { cur[k] = hex(S[k]); });
+    }
+    var e = reduce ? 1 : 1 - Math.exp(-dt * 1.6);
+    keys.forEach(function (k) { cur[k] += (S[k] - cur[k]) * e; });
+    ckeys.forEach(function (k) { var h = hex(S[k]); for (var j = 0; j < 3; j++) cur[k][j] += (h[j] - cur[k][j]) * e; });
+
+    var me = reduce ? 0 : 1 - Math.exp(-dt * 1.4);
+    smx += (mx - smx) * me; smy += (my - smy) * me;
+
+    G.orb.position.set(cur.x + smx * 0.07, cur.y - smy * 0.05, 0);
+    G.orb.scale.setScalar(cur.r);
+    G.orb.rotation.set(smy * 0.04, smx * 0.06, 0);
+    G.ringSpin.rotation.y = 0;
+    G.ringSpin.children[0].rotation.y = t * (reduce ? 0.01 : 0.05);
+    G.cU.uPc.value.set(cur.px + smx * 0.01, cur.py);
+    G.cU.uPr.value = cur.pr;
+    G.cU.uLight2.value.set(-0.4 + smx * 0.2, 1.0);
+    G.sphere.material.uniforms.uLight.value.set(-0.55 + smx * 0.25, 0.45 - smy * 0.2, 0.7);
+    G.rU.uAlpha.value = cur.ringA;
+    G.cU.uBgA.value.set(cur.a[0], cur.a[1], cur.a[2]);
+    G.cU.uBgB.value.set(cur.b[0], cur.b[1], cur.b[2]);
+    G.cU.uBeamC.value.set(cur.c[0], cur.c[1], cur.c[2]);
+    G.cU.uBeam.value = cur.beam; G.cU.uGlass.value = cur.glass;
+
+    G.renderer.setRenderTarget(G.rt);
+    G.renderer.setClearColor(0x000000, 0); G.renderer.clear();
+    G.renderer.render(G.scene, G.camera);
+    G.renderer.setRenderTarget(null);
+    G.renderer.render(G.post, G.oc);
+
+    if (!lowered && t > 1.5 && t < 7) { seen++; if (dt > 0.026) slow++; if (seen > 90 && slow / seen > 0.35) { lowered = true; G.lower(); } }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

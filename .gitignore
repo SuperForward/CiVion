@@ -1,0 +1,46 @@
+# окружения и секреты
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.session
+*.session-journal
+secrets/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Node
+node_modules/
+web/.next/
+web/out/
+.turbo/
+
+# данные, отчёты, логи (собираются воркером)
+data/
+reports/
+logs/
+uploads/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite-journal
+
+# локальные материалы и инструменты
+_research/
+.claude/settings.local.json
+.webengine/
+*.lnk
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

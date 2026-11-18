@@ -352,4 +352,5 @@ def enqueue_all(db: Session) -> int:
 @jobs.handler("score_events")
 def _job_score(db: Session, payload: dict) -> None:
     score_business(db, int(payload["business_id"]))
+    jobs.enqueue(db, "advice_recompute", {"business_id": int(payload["business_id"])}, dedupe=True)
 

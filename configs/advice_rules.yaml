@@ -1,0 +1,630 @@
+# Каталог правил рекомендаций (engine/advice/engine.py). Правило = условие над фактами бизнеса + формула эффекта + текст.
+#
+# Поля правила:
+#   id            уникальный идентификатор (идёт в actions.rule_id); rule_id_from – выражение, дающее идентификатор (для правил,
+#                 которые продолжают записи других модулей, например tax_switch_<из>_<в> из налогового модуля)
+#   category      сезон | закупки | цены | издержки | налоги | кредиты и деньги | господдержка | смежные ниши | данные
+#   when          условие: безопасное выражение над фактами (engine/advice/expr.py; eval не используется) или список условий (все сразу)
+#   vars          именованные промежуточные значения (вычисляются по порядку, доступны в when / effect_rub / тексте)
+#   effect_rub    эффект в рублях за год (если не оговорено в тексте): null, одно выражение или [нижняя, верхняя граница]
+#                 Эффект – оценка выгоды или предотвращённых потерь, а не гарантия; всегда показывается как оценка
+#   urgency       сейчас | в этом месяце | в квартале (или выражение, начинающееся с «=», дающее одно из этих значений)
+#   due           срок: выражение с датой (если срок раньше сегодняшнего, берётся сегодня); по умолчанию по срочности
+#   title, text   шаблоны: {выражение|формат}; форматы: rub, int, pct (число уже в процентах), frac (доля -> %), num1, date, month,
+#                 month_in, text. Доступны также effect_text (эффект словами), effect_lo, effect_hi, due_date.
+#                 [[условие::текст]] – вставка, если условие истинно. Формат текста: «что случится -> сколько ₽ -> что сделать».
+#   sources       ключи фактов, которые показываются в «почему» (значение + источник)
+#   cooldown_days сколько дней после «Сделано» / «Не актуально» правило молчит
+#   overlap_group необязательная группа правил-альтернатив: разные способы решить одну и ту же проблему (курс и закупки, цены,
+#                 деньги и кредиты, сезонный спад). В плане из группы остаётся одно главное действие (с наибольшим приоритетом),
+#                 остальные показываются внутри его карточки как «альтернативы» (их по-прежнему можно отметить); эффект группы –
+#                 максимум, а не сумма; итог плана считается только по главным действиям; в «Пульсе» – не больше одного из группы
+#   confidence    доверие к правилу 0..1 (по умолчанию 0.7); умножается на достоверность данных (длина истории)
+defaults:
+  confidence: 0.7
+  cooldown_days: 60
+  qualitative_effect_rub: 15000       # условный вес для порядка в списке, когда эффект в рублях оценить нельзя
+  urgency_weight: {"сейчас": 3.0, "в этом месяце": 2.0, "в квартале": 1.0}
+  due_days: {"сейчас": 7, "в этом месяце": 30, "в квартале": 90}
+
+rules:
+# ------------------------------------------------------------------ сезон
+- id: season_trough_soon
+  category: сезон
+  overlap_group: season_trough
+  urgency: сейчас
+  cooldown_days: 45
+  vars:
+    gap: "season.trough_gap_rub"
+  when: "season.trough_in_days != None and season.trough_in_days <= 45 and season.trough_depth_pct >= 12 and gap >= 30000"
+  effect_rub: ["gap * 0.15", "gap * 0.35"]
+  due: "days(14)"
+  title: "Подготовьтесь к спаду: {season.trough_months|text}"
+  text: "Что случится: с {season.trough_date|date} спрос в вашей нише упадёт примерно на {season.trough_depth_pct|pct} к обычному месяцу, недобор выручки около {gap|rub} за период. Сколько: удержать можно {effect_text} в год. Что сделать: заранее сократите закупки скоропортящегося товара и график смен, запустите акцию для постоянных клиентов[[niche.adj_best_ideas != None::, проверьте смежные продажи: {niche.adj_best_ideas|text}]]."
+  sources: [season.trough_date, season.trough_depth_pct, season.trough_gap_rub, season.confidence, season.source]
+- id: season_trough_quarter
+  category: сезон
+  overlap_group: season_trough
+  urgency: в квартале
+  cooldown_days: 60
+  vars:
+    gap: "season.trough_gap_rub"
+  when: "season.trough_in_days != None and 45 < season.trough_in_days <= 150 and season.trough_depth_pct >= 12 and gap >= 30000"
+  effect_rub: ["gap * 0.1", "gap * 0.3"]
+  due: "add_days(season.trough_date, -30)"
+  title: "Спад спроса впереди: {season.trough_months|text}"
+  text: "Что случится: с {season.trough_date|date} ожидается сезонный спад, выручка просядет примерно на {season.trough_depth_pct|pct}, недобор около {gap|rub}. Сколько: заранее принятые меры могут вернуть {effect_text}. Что сделать: договоритесь с поставщиками о меньших партиях в этот период, продумайте акции и предзаказы, спланируйте отпуска сотрудников на спад."
+  sources: [season.trough_date, season.trough_depth_pct, season.trough_gap_rub, season.confidence]
+- id: season_peak_stock_now
+  category: сезон
+  urgency: сейчас
+  cooldown_days: 30
+  vars:
+    extra: "season.peak_extra_rub"
+  when: "season.peak_in_days != None and season.peak_in_days <= 13 and extra >= 100000"
+  effect_rub: ["extra * 0.05", "extra * 0.12"]
+  due: "days(3)"
+  title: "Пик спроса уже рядом: проверьте запас"
+  text: "Что случится: с {season.peak_date|date} начинается пик ([[season.peak_event != None::{season.peak_event|text}, ]]спрос выше обычного на {season.peak_depth_pct|pct}), дополнительная выручка около {extra|rub}. Сколько: если товара не хватит, потеряете {effect_text}. Что сделать: сегодня же подтвердите поставки на пик, проверьте остатки по самым ходовым позициям и расписание смен."
+  sources: [season.peak_date, season.peak_depth_pct, season.peak_extra_rub, season.peak_event]
+- id: season_peak_stock
+  category: сезон
+  urgency: в этом месяце
+  cooldown_days: 45
+  vars:
+    extra: "season.peak_extra_rub"
+  when: "season.peak_in_days != None and 14 <= season.peak_in_days <= 75 and extra >= 100000"
+  effect_rub: ["extra * 0.05", "extra * 0.12"]
+  due: "add_days(season.peak_date, -21)"
+  title: "Запас под пик: {season.peak_months|text}"
+  text: "Что случится: с {season.peak_date|date} в вашей нише начнётся пик ([[season.peak_event != None::{season.peak_event|text}, ]]спрос выше обычного на {season.peak_depth_pct|pct}); дополнительная выручка за пик около {extra|rub}. Сколько: нехватка товара обойдётся в {effect_text}. Что сделать: заложите заказы поставщикам не позже чем за 3 недели до пика, договоритесь о доставке по заявке, заранее подготовьте упаковку и расходники."
+  sources: [season.peak_date, season.peak_depth_pct, season.peak_extra_rub, season.peak_event, season.confidence]
+- id: season_peak_staff
+  category: сезон
+  urgency: в этом месяце
+  cooldown_days: 60
+  vars:
+    extra: "season.peak_extra_rub"
+  when: "season.peak_in_days != None and season.peak_in_days <= 60 and season.peak_depth_pct >= 20 and biz.employees != None and biz.employees >= 2 and extra >= 100000"
+  effect_rub: ["extra * 0.02", "extra * 0.05"]
+  due: "add_days(season.peak_date, -14)"
+  title: "Расписание и подработка на пик"
+  text: "Что случится: на пик с {season.peak_date|date} придётся до {extra|rub} дополнительной выручки, а команда из {biz.employees|int} человек работает в обычном режиме. Сколько: очереди и ошибки сборки заказов могут стоить {effect_text}. Что сделать: составьте график пиковых смен, найдите 1–2 человек на подработку заранее и заранее распределите роли (сборка, доставка, касса)."
+  sources: [season.peak_date, season.peak_extra_rub, biz.employees]
+- id: season_cash_reserve
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: в этом месяце
+  cooldown_days: 60
+  vars:
+    gap: "season.trough_gap_rub"
+  when: "season.trough_in_days != None and season.trough_in_days <= 120 and gap >= 50000 and cash.months_cover != None and cash.months_cover < 2"
+  effect_rub: ["gap * 0.3", "gap * 0.6"]
+  due: "add_days(season.trough_date, -21)"
+  title: "Запас денег на сезонный спад"
+  text: "Что случится: деньги на счёте покрывают {cash.months_cover|num1} мес. постоянных расходов, а с {season.trough_date|date} выручка сезонно просядет на {gap|rub}. Сколько: чтобы пройти спад без просрочек, нужен резерв порядка {effect_text}. Что сделать: заранее откройте овердрафт или кредитную линию, договоритесь с арендодателем и поставщиками об отсрочке на спад, не вкладывайте свободные деньги в запасы."
+  sources: [cash.months_cover, season.trough_date, season.trough_gap_rub, cash.balance]
+
+# ------------------------------------------------------------------ закупки
+- id: fx_prepurchase
+  category: закупки
+  overlap_group: fx_purchase
+  urgency: сейчас
+  cooldown_days: 30
+  vars:
+    loss: "-sens.fx.base12"
+  when: "macro.fx_growth_base != None and macro.fx_growth_base >= 4 and prof.import_share != None and prof.import_share >= 0.2 and loss >= 30000"
+  effect_rub: ["loss * 0.15", "loss * 0.35"]
+  due: "days(10)"
+  title: "Закупите импортный товар до подорожания валюты"
+  text: "Что случится: валюты ваших закупок за год подорожают примерно на {macro.fx_growth_base|pct} (базовый сценарий), доля импорта в закупках {prof.import_share|frac}. Сколько: без действий закупки подорожают, потеря маржи около {loss|rub} за 12 месяцев; закупка и фиксация цены заранее вернёт {effect_text}. Что сделать: закройте с поставщиками 2–3 месяца потребности по текущему курсу, не выходя за свободные деньги и срок годности товара, зафиксируйте цену в договоре."
+  sources: [macro.fx_growth_base, sens.fx.base12, prof.import_share, macro.eur, macro.usd, macro.cny]
+- id: fx_hedge_risk
+  category: закупки
+  overlap_group: fx_purchase
+  urgency: в этом месяце
+  cooldown_days: 60
+  vars:
+    loss: "-sens.fx.high12"
+  when: "prof.import_share != None and prof.import_share >= 0.2 and loss >= 150000"
+  effect_rub: ["loss * 0.1", "loss * 0.3"]
+  due: "days(30)"
+  title: "Защита от скачка курса в закупках"
+  text: "Что случится: при высоком сценарии курса закупки подорожают, и вы потеряете около {loss|rub} маржи за 12 месяцев (в базовом сценарии – {-sens.fx.base12|rub}). Сколько: страхуясь, можно сохранить {effect_text}. Что сделать: переведите часть закупок на рублёвых поставщиков, добавьте в договоры валютную оговорку с потолком курса, держите небольшой валютный остаток на оплату поставок."
+  sources: [sens.fx.high12, sens.fx.base12, sens.fx.low12, prof.import_share, prof.ccy_eur, prof.ccy_cny, prof.ccy_usd]
+- id: fx_news_signal
+  category: закупки
+  urgency: в этом месяце
+  cooldown_days: 30
+  when: "events.fx_n != None and events.fx_n >= 1 and prof.import_share != None and prof.import_share >= 0.3"
+  effect_rub: null
+  due: "days(14)"
+  title: "Новости о курсе: проверьте закупочные цены"
+  text: "Что случится: за последние 14 дней в ленте {events.fx_n|int} событий о курсе валют, а {prof.import_share|frac} ваших закупок связано с импортом. Сколько: в рублях по новости оценить нельзя – смотрите расчёт чувствительности к валютам. Что сделать: сверьте актуальные цены поставщиков с прайсом и пересчитайте цены продажи на импортные позиции."
+  sources: [events.fx_n, events.top_title, prof.import_share]
+- id: purchase_import_suppliers
+  category: закупки
+  overlap_group: fx_purchase
+  urgency: в квартале
+  cooldown_days: 90
+  vars:
+    base: "cost.year_purchases * prof.import_share"
+  when: "prof.import_share != None and prof.import_share >= 0.5 and cost.sh_purchases != None and cost.sh_purchases >= 0.3"
+  effect_rub: ["base * 0.02", "base * 0.05"]
+  due: "days(90)"
+  title: "Пересмотрите поставщиков: слишком большая доля импорта"
+  text: "Что случится: {prof.import_share|frac} закупок идёт из-за рубежа – это около {base|rub} в год, и вся эта сумма зависит от курса и логистики. Сколько: пересмотр поставщиков и условий даёт {effect_text} в год. Что сделать: запросите цены у 2–3 российских оптовиков и сравните с импортом с учётом доставки и брака, выделите долю закупок, которую можно перевести без потери качества."
+  sources: [prof.import_share, cost.sh_purchases, cost.year_purchases]
+- id: purchase_margin_drop
+  category: закупки
+  urgency: в этом месяце
+  cooldown_days: 60
+  when: "margin.drop_pp != None and margin.drop_pp >= 2 and cost.year_purchases != None"
+  effect_rub: ["cost.year_purchases * 0.01", "cost.year_purchases * 0.03"]
+  due: "days(30)"
+  title: "Валовая маржа снизилась: пересмотрите закупочные условия"
+  text: "Что случится: валовая маржа за последние 6 месяцев {margin.gross_pct|pct}, это на {margin.drop_pp|num1} п. п. ниже предыдущих 6 месяцев. Сколько: возврат закупочных условий даёт {effect_text} в год. Что сделать: найдите позиции, где цена закупки выросла сильнее цены продажи, запросите у поставщиков скидку за объём или предоплату, замените самые дорогие позиции аналогами."
+  sources: [margin.gross_pct, margin.drop_pp, cost.year_purchases]
+- id: purchase_price_lock
+  category: закупки
+  overlap_group: fx_purchase
+  urgency: в этом месяце
+  cooldown_days: 90
+  when: "price.cost_growth_pct != None and price.cost_growth_pct >= 5 and cost.sh_purchases != None and cost.sh_purchases >= 0.3"
+  effect_rub: ["cost.year_purchases * price.cost_growth_pct / 100 * 0.2", "cost.year_purchases * price.cost_growth_pct / 100 * 0.5"]
+  due: "days(30)"
+  title: "Зафиксируйте закупочные цены на полгода"
+  text: "Что случится: затраты вашей ниши вырастут на {price.cost_growth_pct|pct} за 12 месяцев (прогноз цен по группам товаров). Сколько: если договориться о фиксации цены на 6 месяцев, сохраните {effect_text}. Что сделать: заключите с основными поставщиками рамочные договоры с фиксированной ценой на полгода в обмен на плановые объёмы или предоплату."
+  sources: [price.cost_growth_pct, cost.year_purchases, price.total_infl_pct]
+- id: purchase_logistics_brent
+  category: закупки
+  urgency: в квартале
+  cooldown_days: 90
+  vars:
+    loss: "-sens.brent.high12"
+  when: "loss >= 30000"
+  effect_rub: ["loss * 0.2", "loss * 0.5"]
+  due: "days(60)"
+  title: "Логистика: защита от роста цен на топливо"
+  text: "Что случится: при высоком сценарии цены на нефть тарифы перевозчиков вырастут, потери составят около {loss|rub} за 12 месяцев. Сколько: сохранить можно {effect_text}. Что сделать: сведите несколько заказов в одну поставку, договоритесь с перевозчиком о тарифе на полгода, проверьте второго перевозчика для сравнения."
+  sources: [sens.brent.high12, sens.brent.base12, cost.sh_logistics]
+
+# ------------------------------------------------------------------ цены
+- id: price_window_raise
+  category: цены
+  overlap_group: pricing
+  urgency: в этом месяце
+  cooldown_days: 60
+  when: "sens.comp.high12 != None and (sens.comp.high12 >= 50000 or sens.comp.base12 >= 30000)"
+  effect_rub: ["max(sens.comp.base12, sens.comp.high12 * 0.3)", "max(sens.comp.high12, sens.comp.base12)"]
+  due: "days(21)"
+  title: "Окно для повышения цен: у конкурентов закупки дороже"
+  text: "Что случится: доля импорта у конкурентов {prof.comp_import_share|frac} против вашей {prof.import_share|frac}: когда валюта дорожает, их закупки дорожают сильнее ваших, и у вас появляется запас для цены. Сколько: можно заработать {effect_text} за 12 месяцев (от базового до высокого сценария курса). Что сделать: поднимите цены на товары, где конкуренты сильнее зависят от импорта, и объясните это клиентам (текст аргументов – в кнопке «Аргументы для повышения цены»)."
+  sources: [sens.comp.base12, sens.comp.high12, sens.comp.label, prof.comp_import_share, prof.import_share, sens.comp.gap_import_share]
+- id: price_raise_inflation
+  category: цены
+  overlap_group: pricing
+  urgency: в этом месяце
+  cooldown_days: 60
+  vars:
+    rev12: "rev.m12_p50"
+  when: "price.cost_growth_pct != None and price.cost_growth_pct >= 4 and price.suggest_pct != None and price.suggest_pct >= 2 and rev12 != None and (niche.competition == None or niche.competition < 75)"
+  effect_rub: ["rev12 * price.suggest_pct / 100 * 0.25", "rev12 * price.suggest_pct / 100 * 0.7"]
+  due: "days(30)"
+  title: "Повысьте цены на {price.suggest_pct|pct}: затраты растут быстрее маржи"
+  text: "Что случится: затраты ниши вырастут на {price.cost_growth_pct|pct} за год, цены в категории – на {price.out_growth_pct|pct}; чтобы сохранить маржу, цену нужно поднять примерно на {price.suggest_pct|pct}. Сколько: {effect_text} в год с учётом того, что часть покупателей уйдёт. Что сделать: поднимайте цены поэтапно, начиная с позиций с низкой чувствительностью к цене, и объясните причину клиентам (кнопка «Аргументы для повышения цены»)."
+  sources: [price.cost_growth_pct, price.out_growth_pct, price.suggest_pct, cost.ratio, rev.m12_p50]
+- id: price_peak_premium
+  category: цены
+  urgency: в этом месяце
+  cooldown_days: 90
+  vars:
+    extra: "season.peak_extra_rub"
+  when: "season.peak_in_days != None and season.peak_in_days <= 45 and season.peak_depth_pct >= 25 and extra >= 100000"
+  effect_rub: ["extra * 0.02", "extra * 0.05"]
+  due: "add_days(season.peak_date, -10)"
+  title: "Цены на пиковые дни: спрос выше обычного на {season.peak_depth_pct|pct}"
+  text: "Что случится: в пик с {season.peak_date|date} покупатели готовы платить больше, а выручка вырастет на {extra|rub}. Сколько: наценка на пиковые позиции даст {effect_text}. Что сделать: заранее опубликуйте пиковый прайс, делайте предзаказ по фиксированной цене и ограничьте скидки на дни пика."
+  sources: [season.peak_date, season.peak_depth_pct, season.peak_extra_rub]
+- id: price_hold_competition
+  category: цены
+  urgency: в квартале
+  cooldown_days: 90
+  when: "niche.pricing_window != None and niche.pricing_window <= 35 and niche.competition != None and niche.competition >= 70"
+  effect_rub: null
+  due: "days(60)"
+  title: "Не поднимайте цены вслепую: окно закрыто, конкуренция высокая"
+  text: "Что случится: индекс окна для цены {niche.pricing_window|int} из 100 – цены в категории растут медленнее общей инфляции, а конкуренция выше, чем в {niche.competition|int}% регионов. Сколько: в рублях оценить нельзя – поспешное повышение может стоить клиентов. Что сделать: держите цены, добавляйте ценность (сервис, комплекты, доставка) и поднимайте цену только на уникальные позиции."
+  sources: [niche.pricing_window, niche.competition, niche.competition_n]
+- id: price_margin_mix
+  category: цены
+  overlap_group: pricing
+  urgency: в квартале
+  cooldown_days: 90
+  when: "biz.is_retail and niche.margin_pressure != None and niche.margin_pressure >= 55 and rev.m12_p50 != None"
+  confidence: 0.5
+  effect_rub: ["rev.m12_p50 * 0.003", "rev.m12_p50 * 0.01"]
+  due: "days(75)"
+  title: "Поднимайте маржу ассортиментом: комплекты и допродажи"
+  text: "Что случится: давление на маржу в нише {niche.margin_pressure|int} из 100: затраты растут быстрее цен. Сколько: комплекты, аксессуары и допродажи у кассы дают {effect_text} в год. Что сделать: соберите 3–5 готовых комплектов с повышенной наценкой, добавьте сопутствующие товары, обучите продавцов предлагать допродажи."
+  sources: [niche.margin_pressure, rev.m12_p50]
+
+# ------------------------------------------------------------------ издержки
+- id: cost_rent_indexation
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  vars:
+    loss: "-sens.cpi.high12"
+  when: "loss >= 50000 and cost.sh_rent != None and cost.sh_rent >= 0.08"
+  effect_rub: ["cost.year_rent * 0.03", "cost.year_rent * 0.08"]
+  due: "days(75)"
+  title: "Аренда: договоритесь об индексации не выше инфляции"
+  text: "Что случится: при высоком сценарии инфляции аренда и прочие расходы вырастут, потери около {loss|rub} за 12 месяцев; аренда – {cost.sh_rent|frac} затрат ({cost.year_rent|rub} в год). Сколько: удержать можно {effect_text} в год. Что сделать: зафиксируйте в договоре индексацию не выше ИПЦ, обсудите скидку за долгий срок или за ремонт, сравните с аналогичными помещениями рядом."
+  sources: [sens.cpi.high12, cost.sh_rent, cost.year_rent]
+- id: cost_energy
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  when: "cost.sh_energy != None and cost.sh_energy >= 0.025 and niche.margin_pressure != None and niche.margin_pressure >= 50"
+  effect_rub: ["cost.year_energy * 0.05", "cost.year_energy * 0.15"]
+  due: "days(90)"
+  title: "Электроэнергия и коммунальные: снизьте потребление"
+  text: "Что случится: энергия и коммунальные расходы – {cost.sh_energy|frac} затрат ({cost.year_energy|rub} в год), тарифы растут вместе с инфляцией. Сколько: экономия {effect_text} в год. Что сделать: перейдите на светодиодное освещение, настройте режим кондиционеров и холодильников, проверьте тариф и мощность у поставщика."
+  sources: [cost.sh_energy, cost.year_energy, niche.margin_pressure]
+- id: cost_payroll_wage_growth
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  vars:
+    loss: "-sens.wage.high12"
+  when: "loss >= 100000"
+  effect_rub: ["loss * 0.1", "loss * 0.3"]
+  due: "days(75)"
+  title: "ФОТ: зарплаты в регионе растут"
+  text: "Что случится: при высоком сценарии зарплаты в регионе вырастут, и фонд оплаты труда увеличит расходы примерно на {loss|rub} за 12 месяцев (базовый сценарий – {-sens.wage.base12|rub}). Сколько: удержать можно {effect_text}. Что сделать: заложите индексацию в цены, введите переменную часть оплаты от выручки, сверьте график смен с сезонной загрузкой."
+  sources: [sens.wage.high12, sens.wage.base12, cost.sh_payroll]
+- id: cost_payroll_share
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  when: "cost.sh_payroll != None and cost.sh_payroll >= 0.3"
+  effect_rub: ["cost.year_payroll * 0.02", "cost.year_payroll * 0.06"]
+  due: "days(90)"
+  title: "ФОТ занимает {cost.sh_payroll|frac} затрат: оптимизируйте график"
+  text: "Что случится: на зарплаты уходит {cost.sh_payroll|frac} затрат ({cost.year_payroll|rub} в год) – больше типичных 20–25%. Сколько: гибкий график и переменная часть дают {effect_text} в год. Что сделать: сопоставьте число сотрудников на смене с потоком покупателей по часам, перейдите на сменный график под пики, обучите универсальных сотрудников."
+  sources: [cost.sh_payroll, cost.year_payroll]
+- id: cost_logistics_share
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  when: "cost.sh_logistics != None and cost.sh_logistics >= 0.08"
+  effect_rub: ["cost.year_logistics * 0.05", "cost.year_logistics * 0.15"]
+  due: "days(90)"
+  title: "Логистика дороже обычного: {cost.sh_logistics|frac} затрат"
+  text: "Что случится: на доставку и логистику уходит {cost.sh_logistics|frac} затрат ({cost.year_logistics|rub} в год). Сколько: пересмотр маршрутов и тарифов даёт {effect_text} в год. Что сделать: сравните три тарифа перевозчиков, объединяйте поставки, переходите на самовывоз с узлов при крупных партиях."
+  sources: [cost.sh_logistics, cost.year_logistics]
+- id: cost_margin_pressure
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 90
+  vars:
+    base: "cost.base_month * 12"
+  when: "niche.margin_pressure != None and niche.margin_pressure >= 65 and cost.base_month != None"
+  effect_rub: ["base * 0.01", "base * 0.03"]
+  due: "days(60)"
+  title: "Высокое давление на маржу: пройдитесь по статьям затрат"
+  text: "Что случится: индекс давления на маржу в нише {niche.margin_pressure|int} из 100: затраты растут быстрее цен продажи. Сколько: пересмотр статей даёт {effect_text} в год при затратах около {base|rub}. Что сделать: составьте список 5 крупнейших статей, по каждой запросите альтернативное предложение и сократите неэффективные расходы."
+  sources: [niche.margin_pressure, cost.base_month]
+- id: cost_other_review
+  category: издержки
+  urgency: в квартале
+  cooldown_days: 120
+  when: "cost.sh_other != None and cost.sh_other >= 0.10"
+  effect_rub: ["cost.year_other * 0.05", "cost.year_other * 0.12"]
+  due: "days(90)"
+  title: "Прочие расходы выросли до {cost.sh_other|frac} затрат"
+  text: "Что случится: «прочие» расходы – {cost.sh_other|frac} затрат ({cost.year_other|rub} в год), в них прячутся подписки, связь, банковские комиссии. Сколько: ревизия даёт {effect_text} в год. Что сделать: выгрузите платежи за 3 месяца, отметьте всё, что не нужно, пересмотрите тариф банка и связи."
+  sources: [cost.sh_other, cost.year_other]
+- id: cost_event_negative
+  category: издержки
+  urgency: в этом месяце
+  cooldown_days: 30
+  vars:
+    loss: "-events.neg_amount"
+  when: "loss >= 50000"
+  effect_rub: ["loss * 0.2", "loss * 0.5"]
+  due: "days(14)"
+  title: "Новости последних 14 дней могут стоить вам {loss|rub}"
+  text: "Что случится: события из ленты (главное – «{events.top_title|text}») по нашей оценке уменьшат маржу примерно на {loss|rub} за 12 месяцев. Сколько: смягчить последствия можно на {effect_text}. Что сделать: откройте ленту событий, найдите затронутые статьи затрат и заранее договоритесь о ценах и условиях."
+  sources: [events.neg_amount, events.top_title, events.n14]
+
+# ------------------------------------------------------------------ налоги
+- id: tax_switch
+  category: налоги
+  rule_id_from: "tax.switch_rule_id"
+  urgency: "= 'сейчас' if days_until(tax.deadline) != None and days_until(tax.deadline) <= 14 else ('в этом месяце' if days_until(tax.deadline) != None and days_until(tax.deadline) <= 45 else 'в квартале')"
+  cooldown_days: 90
+  when: "tax.switch == True and tax.saving >= 30000"
+  effect_rub: ["tax.saving * 0.7", "tax.saving"]
+  due: "tax.deadline"
+  title: "Рассмотреть переход: {tax.alt_id|text}"
+  text: "Что случится: при ваших цифрах нагрузка сейчас около {tax.current_total|rub} в год, а при режиме «{tax.alt_id|text}» – {tax.alt_total|rub}. Сколько: экономия {effect_text} в год. Что сделать: {tax.switch_steps|text} Это ориентир, а не налоговая консультация: сверьте расчёт с бухгалтером."
+  sources: [tax.current_total, tax.alt_total, tax.saving, tax.deadline, biz.tax_regime, biz.legal_form]
+- id: tax_vat_threshold
+  category: налоги
+  urgency: "= 'в этом месяце' if tax.vat_months <= 6 else 'в квартале'"
+  cooldown_days: 90
+  vars:
+    left: "max(0, 12 - tax.vat_months)"
+  when: "tax.vat_months != None and 0 <= tax.vat_months <= 12 and rev.avg_month != None"
+  effect_rub: ["rev.avg_month * left * 0.04", "rev.avg_month * left * 0.07"]
+  due: "add_days(tax.vat_crossing, -30)"
+  title: "Порог НДС: выручка превысит {tax.vat_threshold|rub} в {tax.vat_crossing|month_in}"
+  text: "Что случится: по прогнозу выручка с начала года превысит порог НДС в {tax.vat_crossing|month_in}, и со следующего месяца придётся платить НДС. Сколько: НДС обойдётся примерно в {effect_text} за оставшиеся месяцы 12-месячного периода. Что сделать: заранее выберите ставку (общая с вычетами или 5%/7% без вычетов), настройте учёт и закладывайте НДС в цены."
+  sources: [tax.vat_crossing, tax.vat_threshold, tax.vat_months, rev.avg_month]
+- id: tax_regime_limit
+  category: налоги
+  urgency: "= 'в этом месяце' if tax.limit_months <= 6 else 'в квартале'"
+  cooldown_days: 90
+  when: "tax.limit_months != None and 0 <= tax.limit_months <= 12"
+  effect_rub: null
+  due: "add_days(tax.limit_crossing, -45)"
+  title: "Лимит режима: {tax.limit_title|text} будет превышен в {tax.limit_crossing|month_in}"
+  text: "Что случится: прогноз выручки пересечёт лимит {tax.limit_threshold|rub} ({tax.limit_title|text}) в {tax.limit_crossing|month_in}, после чего право на режим может быть потеряно. Сколько: в рублях зависит от нового режима – посмотрите сравнение режимов. Что сделать: заранее обсудите с бухгалтером переход, подготовьте учёт НДС и срок подачи уведомления."
+  sources: [tax.limit_title, tax.limit_threshold, tax.limit_crossing, tax.limit_months]
+- id: tax_payment_cash
+  category: налоги
+  urgency: сейчас
+  cooldown_days: 20
+  when: "tax.next_due_in_days != None and 0 <= tax.next_due_in_days <= 10 and cash.months_cover != None and cash.months_cover < 1.5"
+  effect_rub: null
+  due: "tax.next_due_date"
+  title: "Налоговый срок через {tax.next_due_in_days|int} дн.: отложите деньги"
+  text: "Что случится: {tax.next_due_date|date} срок «{tax.next_due_title|text}», а запас денег всего {cash.months_cover|num1} мес. постоянных расходов. Сколько: сумму платежа даёт налоговый калькулятор; просрочка влечёт пени и блокировку счёта. Что сделать: сегодня отложите деньги на платёж на отдельный счёт и сверьте сумму с бухгалтером."
+  sources: [tax.next_due_date, tax.next_due_title, cash.months_cover]
+- id: tax_law_news
+  category: налоги
+  urgency: в квартале
+  cooldown_days: 30
+  when: "events.tax_law_n != None and events.tax_law_n >= 1"
+  effect_rub: null
+  due: "days(45)"
+  title: "Налоговые новости: проверьте, касается ли вас"
+  text: "Что случится: в ленте событий появились новости об изменениях налогов («{events.tax_law_title|text}»), режим у вас – {biz.tax_regime|text}. Сколько: влияние на ваш режим оценит налоговый модуль, когда правила обновятся. Что сделать: откройте страницу «Налоги», проверьте сроки и спросите бухгалтера, меняются ли ставки и лимиты."
+  sources: [events.tax_law_title, events.tax_law_n, biz.tax_regime]
+
+# ------------------------------------------------------------------ кредиты и деньги
+- id: cash_gap_high
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: сейчас
+  cooldown_days: 21
+  vars:
+    gap: "cash.shortfall_p10"
+  when: "cash.prob_gap6 != None and cash.prob_gap6 >= 0.15 and gap > 0"
+  effect_rub: ["gap * 0.5", "gap"]
+  due: "days(7)"
+  title: "Риск кассового разрыва: {cash.prob_gap6|frac} за 6 месяцев"
+  text: "Что случится: вероятность, что деньги закончатся в ближайшие 6 месяцев, – {cash.prob_gap6|frac}; при неудачном развитии (P10) это случится в {cash.first_negative_p10|month_in}. Сколько: не хватит до {gap|rub}. Что сделать: договоритесь с поставщиками об отсрочке платежей, откройте кредитную линию или овердрафт до того, как деньги кончатся, попросите предоплату у крупных покупателей."
+  sources: [cash.prob_gap6, cash.first_negative_p10, cash.shortfall_p10, cash.balance]
+- id: cash_gap_watch
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: в квартале
+  cooldown_days: 60
+  when: "cash.prob_gap12 != None and cash.prob_gap12 >= 0.03 and (cash.prob_gap6 == None or cash.prob_gap6 < 0.15) and cash.outflow_month != None"
+  effect_rub: ["cash.prob_gap12 * cash.outflow_month", "cash.prob_gap12 * cash.outflow_month * 3"]
+  due: "days(60)"
+  title: "Подготовьте запасной источник денег на случай разрыва"
+  text: "Что случится: вероятность кассового разрыва за 12 месяцев – {cash.prob_gap12|frac} (за 6 месяцев – {cash.prob_gap6|frac}); пока запас достаточный. Сколько: ожидаемый ущерб от разрыва (вероятность × расходы месяца и более) – {effect_text}, поэтому запасной источник дешевле, чем пожар в кассе. Что сделать: пока всё спокойно, оформите овердрафт или кредитную линию (в кризис банки отказывают чаще), договоритесь с ключевыми поставщиками об отсрочке на 14–30 дней."
+  sources: [cash.prob_gap12, cash.prob_gap6, cash.outflow_month]
+- id: cash_low_cover
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: сейчас
+  cooldown_days: 21
+  when: "cash.buffer_p10_months != None and cash.buffer_p10_months < 0.5 and cash.fixed_month != None"
+  effect_rub: ["cash.fixed_month * 0.5", "cash.fixed_month"]
+  due: "days(7)"
+  title: "Денежный буфер тонкий: при неудачном развитии остаток почти на нуле"
+  text: "Что случится: при неудачном развитии (P10) минимальный остаток опустится до {cash.worst_p10_balance|rub} – это {cash.buffer_p10_months|num1} мес. постоянных расходов (аренда, зарплаты, кредит). Сколько: чтобы вернуть запас, нужно {effect_text}. Что сделать: отсрочьте несрочные платежи, получите предоплату от клиентов, договоритесь с арендодателем о графике, оформите овердрафт на случай провала."
+  sources: [cash.worst_p10_balance, cash.buffer_p10_months, cash.fixed_month, cash.balance]
+- id: credit_refinance
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: в этом месяце
+  cooldown_days: 90
+  vars:
+    spread: "prof.credit_rate_pct - macro.key_rate"
+  when: "prof.credit_amount != None and prof.credit_amount >= 300000 and macro.key_rate != None and spread >= 3.5"
+  effect_rub: ["prof.credit_amount * (spread - 3.5) / 100", "prof.credit_amount * (spread - 2) / 100"]
+  due: "days(30)"
+  title: "Рефинансируйте кредит: ставка выше рыночной"
+  text: "Что случится: ставка вашего кредита {prof.credit_rate_pct|pct} при ключевой ставке {macro.key_rate|pct}: превышение {spread|num1} п. п., тогда как банки обычно берут с малого бизнеса ключевую плюс 2–3,5 п. п. Сколько: рефинансирование (по нашей грубой оценке) экономит {effect_text} в год на сумме {prof.credit_amount|rub}. Что сделать: запросите предложения у 3 банков, спросите свой банк о снижении ставки и учтите комиссии и досрочное погашение."
+  sources: [prof.credit_rate_pct, macro.key_rate, prof.credit_amount, prof.credit_floating]
+- id: credit_floating_risk
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: в квартале
+  cooldown_days: 90
+  vars:
+    loss: "-sens.key_rate.high12"
+  when: "prof.credit_floating == True and loss >= 30000"
+  effect_rub: ["loss * 0.5", "loss"]
+  due: "days(60)"
+  title: "Плавающая ставка по кредиту: риск роста платежей"
+  text: "Что случится: если ключевая ставка пойдёт по высокому сценарию, обслуживание кредита {prof.credit_amount|rub} подорожает на {loss|rub} за 12 месяцев. Сколько: фиксация ставки или досрочное погашение части сохранят {effect_text}. Что сделать: узнайте у банка условия фиксации ставки, а при свободных деньгах погасите часть долга."
+  sources: [sens.key_rate.high12, prof.credit_amount, prof.credit_floating, macro.key_rate]
+- id: credit_prepay_excess
+  category: кредиты и деньги
+  overlap_group: cash_credit
+  urgency: в квартале
+  cooldown_days: 120
+  vars:
+    part: "min(prof.cash_balance * 0.3, prof.credit_amount)"
+  when: "cash.months_cover != None and cash.months_cover >= 6 and prof.credit_amount != None and prof.credit_rate_pct != None and prof.credit_rate_pct >= macro.key_rate + 2 and prof.cash_balance != None"
+  effect_rub: ["part * prof.credit_rate_pct / 100 * 0.7", "part * prof.credit_rate_pct / 100"]
+  due: "days(60)"
+  title: "Свободные деньги дороже кредита: погасите часть"
+  text: "Что случится: запас денег – {cash.months_cover|num1} мес. постоянных расходов, а кредит стоит {prof.credit_rate_pct|pct}. Сколько: досрочное погашение {part|rub} сэкономит {effect_text} в год на процентах. Что сделать: оставьте резерв не меньше 3 месяцев расходов и направьте излишек на досрочное погашение, предварительно уточнив условия банка."
+  sources: [cash.months_cover, prof.credit_rate_pct, prof.credit_amount, prof.cash_balance]
+
+# ------------------------------------------------------------------ господдержка
+- id: support_guarantee
+  category: господдержка
+  urgency: в квартале
+  cooldown_days: 120
+  when: "support.guarantee_n != None and support.guarantee_n >= 1 and (prof.credit_amount != None or (cash.prob_gap12 != None and cash.prob_gap12 >= 0.03))"
+  effect_rub: null
+  due: "days(60)"
+  title: "Поручительство вместо залога: региональная гарантийная организация"
+  text: "Что случится: если банк просит залог или откажет, нехватку залога может закрыть поручительство гарантийной организации. Сколько: в рублях зависит от банка; плата за поручительство 0,5–3% годовых от суммы. Что сделать: проверьте условия по ссылке и попросите банк-партнёр рассмотреть заявку: {support.top_url|text}. Условия сверяйте на официальной странице ({support.checked_at|date})."
+  sources: [support.titles, support.top_terms, support.checked_at, prof.credit_amount]
+- id: support_credit
+  category: господдержка
+  urgency: в квартале
+  cooldown_days: 120
+  when: "support.credit_n != None and support.credit_n >= 1 and (prof.credit_amount != None or (cash.prob_gap12 != None and cash.prob_gap12 >= 0.03))"
+  effect_rub: null
+  due: "days(60)"
+  title: "Льготное кредитование для вашего бизнеса"
+  text: "Что случится: ваш бизнес подходит под условия льготного кредитования (ключевая ставка плюс 3% и ниже). Сколько: в рублях зависит от суммы кредита и вашего банка. Что сделать: узнайте у банка-партнёра, возможно ли рефинансировать текущий кредит; условия по ссылке: {support.top_url|text} (проверено {support.checked_at|date})."
+  sources: [support.titles, support.top_terms, support.checked_at, biz.okved]
+- id: support_microloan
+  category: господдержка
+  urgency: в квартале
+  cooldown_days: 120
+  when: "support.microloan_n != None and support.microloan_n >= 1 and ((cash.months_cover != None and cash.months_cover < 3) or (season.trough_gap_rub != None and season.trough_gap_rub >= 100000))"
+  effect_rub: null
+  due: "days(60)"
+  title: "Льготный микрозаём на оборотные нужды"
+  text: "Что случится: запас денег небольшой или впереди сезонный спад, а для МСП есть льготные микрозаймы в государственных микрофинансовых организациях. Сколько: ставка до 8,5% по федеральной программе, до 5 млн ₽ (проверьте региональные программы). Что сделать: изучите условия: {support.top_url|text} ({support.top_title|text}); убедитесь, что у вас нет долгов по налогам свыше 50 тыс. ₽ и что вы есть в реестре МСП."
+  sources: [support.titles, support.top_terms, support.checked_at, cash.months_cover]
+- id: support_news
+  category: господдержка
+  urgency: в квартале
+  cooldown_days: 30
+  when: "events.sme_support_n != None and events.sme_support_n >= 1"
+  effect_rub: null
+  due: "days(45)"
+  title: "Новая мера поддержки МСП в новостях"
+  text: "Что случится: в ленте событий появились сообщения о мерах поддержки малого бизнеса («{events.sme_support_title|text}»). Сколько: в рублях оценить можно только после проверки условий. Что сделать: откройте событие, проверьте, подходит ли ваш регион и вид деятельности, и подайте заявку до срока."
+  sources: [events.sme_support_title, events.sme_support_n]
+
+# ------------------------------------------------------------------ смежные ниши
+- id: adjacent_growing
+  category: смежные ниши
+  urgency: в квартале
+  cooldown_days: 120
+  when: "niche.adj_best_demand != None and niche.adj_best_demand >= 58 and niche.adj_best_score != None and niche.adj_best_score >= 0.45 and rev.m12_p50 != None"
+  effect_rub: ["rev.m12_p50 * 0.01", "rev.m12_p50 * 0.04"]
+  due: "days(90)"
+  title: "Смежная ниша с растущим спросом: {niche.adj_best_name|text}"
+  text: "Что случится: рядом с вашей нишей спрос выше среднего в направлении «{niche.adj_best_name|text}» (индекс спроса {niche.adj_best_demand|int} из 100). {niche.adj_best_reason|text}. Сколько: пробная линия может дать {effect_text} в год. Что сделать: протестируйте направление небольшим пилотом: {niche.adj_best_ideas|text}, ограничьте вложения и измерьте результат за 2–3 месяца."
+  sources: [niche.adj_best_name, niche.adj_best_demand, niche.adj_best_score, niche.adj_best_reason, niche.adj_names]
+- id: adjacent_trough_ideas
+  category: смежные ниши
+  overlap_group: season_trough
+  urgency: в квартале
+  cooldown_days: 90
+  vars:
+    gap: "season.trough_gap_rub"
+  when: "season.trough_in_days != None and season.trough_in_days <= 150 and season.trough_depth_pct >= 12 and gap >= 30000 and niche.adj_best_name != None"
+  effect_rub: ["gap * 0.1", "gap * 0.25"]
+  due: "add_days(season.trough_date, -45)"
+  title: "Чем занять спад: {niche.adj_best_name|text}"
+  text: "Что случится: с {season.trough_date|date} в вашей нише сезонный спад (недобор выручки около {gap|rub}). Сколько: смежное направление может вернуть {effect_text}. Что сделать: добавьте в спад «{niche.adj_best_name|text}» ({niche.adj_best_ideas|text}): те же клиенты и поставщики, минимум новых вложений. Другие смежные ниши: {niche.adj_names|text}."
+  sources: [season.trough_date, season.trough_gap_rub, niche.adj_best_name, niche.adj_names, niche.adj_best_reason]
+- id: niche_competition_growth
+  category: смежные ниши
+  urgency: в квартале
+  cooldown_days: 120
+  when: "niche.competition_yoy_pct != None and niche.competition_yoy_pct >= 10 and niche.competition != None and niche.competition >= 55"
+  effect_rub: null
+  due: "days(90)"
+  title: "Конкуренция в нише растёт: {niche.competition_yoy_pct|pct} за год"
+  text: "Что случится: число МСП в вашей нише в регионе выросло на {niche.competition_yoy_pct|pct} за год, плотность выше, чем в {niche.competition|int}% регионов. Сколько: в рублях оценить нельзя, но давление на клиентов и цены усилится. Что сделать: выделитесь сервисом и программой лояльности, проверьте смежные направления с меньшей конкуренцией."
+  sources: [niche.competition_yoy_pct, niche.competition, niche.competition_n]
+- id: niche_demand_falling
+  category: смежные ниши
+  urgency: в квартале
+  cooldown_days: 120
+  when: "niche.demand != None and niche.demand <= 35 and rev.trend_pct != None and rev.trend_pct < 0"
+  effect_rub: null
+  due: "days(75)"
+  title: "Спрос в нише слабый, выручка падает"
+  text: "Что случится: индекс спроса ниши {niche.demand|int} из 100, а прогноз выручки на 12 месяцев ниже последних 12 ({rev.trend_pct|num1}%). Сколько: в рублях – см. прогноз выручки. Что сделать: рассмотрите смежные направления[[niche.adj_names != None:: ({niche.adj_names|text})]] и проверьте, не теряете ли вы клиентов из-за сервиса и цены."
+  sources: [niche.demand, rev.trend_pct, niche.adj_names]
+
+# ------------------------------------------------------------------ данные
+- id: data_sales
+  category: данные
+  urgency: в этом месяце
+  cooldown_days: 14
+  when: "data.has_sales == False"
+  effect_rub: null
+  due: "days(14)"
+  title: "Загрузите продажи за 3 и более месяцев"
+  text: "Что случится: без выручки CiVion не может построить прогноз, оценить налоги и денежный поток – почти все рекомендации скрыты. Сколько: в рублях – после загрузки. Что сделать: загрузите продажи (шаблон, чеки ОФД или выписку) на странице «Данные»."
+  sources: [data.history_months, data.has_sales]
+- id: data_purchases
+  category: данные
+  urgency: в квартале
+  cooldown_days: 30
+  when: "data.has_sales == True and data.has_purchases == False"
+  effect_rub: null
+  due: "days(30)"
+  title: "Загрузите закупки: увидим маржу и влияние курса"
+  text: "Что случится: без закупок нельзя посчитать валовую маржу и точно оценить влияние курса валют. Сколько: в рублях – после загрузки. Что сделать: загрузите выгрузку закупок из 1С или шаблон на странице «Данные»."
+  sources: [data.has_purchases]
+- id: data_bank
+  category: данные
+  urgency: в квартале
+  cooldown_days: 30
+  when: "data.has_sales == True and data.has_bank == False"
+  effect_rub: null
+  due: "days(30)"
+  title: "Загрузите выписку или укажите остаток денег"
+  text: "Что случится: без остатка на счёте нельзя оценить риск кассового разрыва. Сколько: в рублях – после загрузки. Что сделать: загрузите банковскую выписку или укажите остаток в анкете."
+  sources: [data.has_bank]
+- id: data_costs
+  category: данные
+  urgency: в квартале
+  cooldown_days: 30
+  when: "data.has_sales == True and data.has_costs == False"
+  effect_rub: null
+  due: "days(30)"
+  title: "Заполните структуру затрат в анкете"
+  text: "Что случится: без структуры затрат расчёт влияния факторов использует типичные доли малого бизнеса, а не ваши. Сколько: в рублях – после заполнения. Что сделать: укажите доли закупок, аренды, зарплат, энергии и логистики на шаге 4 анкеты."
+  sources: [data.has_costs]
+- id: data_import_profile
+  category: данные
+  urgency: в квартале
+  cooldown_days: 30
+  when: "data.has_sales == True and data.has_profile_ccy == False"
+  effect_rub: null
+  due: "days(30)"
+  title: "Укажите валюты закупок и долю импорта"
+  text: "Что случится: без долей валют закупок влияние курса считается по типичным долям, и рекомендации по закупкам неточны. Сколько: в рублях – после заполнения. Что сделать: укажите в анкете доли закупок в рублях, USD, CNY и EUR и долю импорта у конкурентов."
+  sources: [data.has_profile_ccy]
+- id: data_stale
+  category: данные
+  urgency: в этом месяце
+  cooldown_days: 14
+  when: "data.stale_days != None and data.stale_days >= 45"
+  effect_rub: null
+  due: "days(14)"
+  title: "Данные устарели: обновите загрузку"
+  text: "Что случится: последний месяц данных закончился более {data.stale_days|int} дней назад, прогноз и рекомендации строятся на старой картине. Сколько: в рублях – после обновления. Что сделать: загрузите продажи и выписку за последние месяцы."
+  sources: [data.stale_days, rev.last_month]
+- id: data_tax_regime
+  category: данные
+  urgency: в квартале
+  cooldown_days: 30
+  when: "data.has_tax_regime == False"
+  effect_rub: null
+  due: "days(30)"
+  title: "Укажите налоговый режим и форму"
+  text: "Что случится: без режима налоговый модуль не может искать переплату и пороги. Сколько: в рублях – после заполнения. Что сделать: укажите форму (ИП/ООО) и режим в профиле бизнеса."
+  sources: [data.has_tax_regime]

@@ -187,6 +187,7 @@ def _job_tax(db: Session, payload: dict) -> None:
     if biz is None:
         return
     signals.refresh(db, biz)
+    jobs.enqueue(db, "advice_recompute", {"business_id": biz.id}, dedupe=True)       # налоги обновились – пересчитать рекомендации
 
 
 @jobs.handler("tax_law_watch")

@@ -24,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from engine import app_service as svc
 import structlog
 
+from api.advice import router as advice_router
 from api.auth import router as auth_router, router_read as auth_router_read
 from api.businesses import router as business_router
 from api.events import router as events_router
@@ -68,6 +69,7 @@ app.include_router(business_router)
 app.include_router(niches_router)
 app.include_router(taxes_router)
 app.include_router(events_router)
+app.include_router(advice_router)
 
 _FRESH = {"at": None, "checked": 0.0}
 

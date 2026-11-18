@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { effectLabel, type PlanAction } from "@/lib/advice";
 import { biz, fmtMln, fmtRub, type Pulse } from "@/lib/business";
 import type { EventCard } from "@/lib/events";
 import { fmtDate, fmtPeriod } from "@/lib/format";
@@ -98,6 +99,8 @@ function Body({ p }: { p: Pulse }) {
         </GlassCard>
       )}
 
+      <WeekActions items={p.actions ?? []} />
+
       <WeekEvents items={p.events ?? []} />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -127,6 +130,31 @@ function Body({ p }: { p: Pulse }) {
         <FreshnessCard p={p} />
       </div>
     </div>
+  );
+}
+
+function WeekActions({ items }: { items: PlanAction[] }) {
+  if (items.length === 0) return null;
+  return (
+    <GlassCard as="section">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[20px]">3 главных действия недели</h2>
+        <Button href="/app/plan" variant="ghost" size="sm">Весь план</Button>
+      </div>
+      <ol className="grid gap-3 lg:grid-cols-3" data-testid="pulse-actions">
+        {items.map((a, i) => (
+          <li key={a.id} className="grid content-start gap-2 rounded-[10px] border border-line bg-surface2 p-4" data-testid="pulse-action">
+            <div className="flex items-center gap-2 text-[13px] text-ink3">
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-glass3 text-ink">{i + 1}</span>
+              <span>{a.category}</span>
+              <span className="ml-auto">{a.urgency}</span>
+            </div>
+            <div className="text-[16px] leading-snug">{a.title}</div>
+            <div className="text-[14px] tabular-nums text-ink2">{effectLabel(a)}</div>
+          </li>
+        ))}
+      </ol>
+    </GlassCard>
   );
 }
 

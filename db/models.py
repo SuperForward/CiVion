@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 MONEY = Numeric(18, 2)
@@ -124,6 +124,7 @@ class Alert(Base):
 
 class Action(Base):
     __tablename__ = "actions"
+    __table_args__ = (Index("ix_actions_business_status", "business_id", "status"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
@@ -131,7 +132,21 @@ class Action(Base):
     title: Mapped[str] = mapped_column(String(255))
     effect_rub: Mapped[Decimal | None] = mapped_column(MONEY)
     due: Mapped[date | None] = mapped_column(Date)
-    status: Mapped[str] = mapped_column(String(16), default="open")
+    status: Mapped[str] = mapped_column(String(16), default="open")     # open / done / snoozed / dismissed / obsolete
+    # этап 9 (рекомендации): поля заполняет engine/advice; у записей налогового модуля они пустые, пока их не дополнит движок
+    category: Mapped[str | None] = mapped_column(String(32))
+    urgency: Mapped[str | None] = mapped_column(String(16))             # сейчас / в этом месяце / в квартале
+    text: Mapped[str | None] = mapped_column(Text)                     # «что случится → сколько ₽ → что сделать»
+    effect_low: Mapped[Decimal | None] = mapped_column(MONEY)
+    effect_high: Mapped[Decimal | None] = mapped_column(MONEY)
+    priority: Mapped[float | None] = mapped_column(Float)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    explanation: Mapped[dict | None] = mapped_column(JSON)             # факты с источниками, использованные правилом
+    snoozed_until: Mapped[date | None] = mapped_column(Date)
+    status_reason: Mapped[str | None] = mapped_column(Text)            # причина «Не актуально»
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Job(Base):

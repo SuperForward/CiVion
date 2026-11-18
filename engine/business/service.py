@@ -318,6 +318,12 @@ def get_pulse(db: Session, biz: Business) -> dict:
     except Exception as e:      # noqa: BLE001  события – дополнение «Пульса»: их сбой не должен ломать сводку
         log.warning("pulse_events_failed  business=%s %s", biz.id, e)
         pulse["events"] = []
+    try:
+        from engine.advice import engine as advice_engine
+        pulse["actions"] = advice_engine.top_actions(db, biz.id, 3)
+    except Exception as e:      # noqa: BLE001  план действий – дополнение «Пульса»
+        log.warning("pulse_actions_failed  business=%s %s", biz.id, e)
+        pulse["actions"] = []
     pulse["freshness"] = {"last_data_month": data.last_month.isoformat() if data.last_month else None,
                           "history_months": fc["history_months"], "uploads": data.uploads,
                           "run_id": (fc["forecasts"].get("revenue") or {}).get("run_id"),

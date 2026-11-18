@@ -109,6 +109,10 @@ def _fmt(x: float) -> str:
 def _upsert_action(db: Session, biz: Business, rid: str, title: str, effect: float, due: date | None) -> None:
     a = db.scalar(select(Action).where(Action.business_id == biz.id, Action.rule_id == rid, Action.status == "open"))
     if a is None:
+        # пользователь уже ответил на это действие (сделано / не актуально / отложено): новое не создаём, а возврат из «отложено» делает движок рекомендаций
+        if db.scalar(select(Action.id).where(Action.business_id == biz.id, Action.rule_id == rid,
+                                             Action.status.in_(("done", "dismissed", "snoozed"))).limit(1)) is not None:
+            return
         a = Action(business_id=biz.id, rule_id=rid, status="open", title=title)
         db.add(a)
     a.title, a.effect_rub, a.due = title, Decimal(str(round(effect, 2))), due

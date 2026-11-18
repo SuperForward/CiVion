@@ -1,0 +1,156 @@
+"""Модели операционных таблиц (IMPLEMENTATION_PLAN.md, раздел 3). SQLAlchemy 2.0, портативные типы:
+JSON вместо ARRAY, Numeric для денег, DateTime(timezone=True) для времени."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+MONEY = Numeric(18, 2)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))          # argon2
+    role: Mapped[str] = mapped_column(String(16), default="user")    # user / admin
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    businesses: Mapped[list[Business]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class Business(Base):
+    __tablename__ = "businesses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text)
+    okved_main: Mapped[str | None] = mapped_column(String(16))
+    okved_extra: Mapped[list] = mapped_column(JSON, default=list)
+    city_id: Mapped[str | None] = mapped_column(String(32))
+    legal_form: Mapped[str | None] = mapped_column(String(8))        # ИП / ООО
+    tax_regime: Mapped[str | None] = mapped_column(String(16))
+    employees: Mapped[int | None] = mapped_column(Integer)
+    opened_at: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    user: Mapped[User] = relationship(back_populates="businesses")
+    profile: Mapped[BusinessProfile | None] = relationship(back_populates="business", cascade="all, delete-orphan",
+                                                           uselist=False)
+    uploads: Mapped[list[Upload]] = relationship(back_populates="business", cascade="all, delete-orphan")
+
+
+class BusinessProfile(Base):
+    __tablename__ = "business_profile"
+
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    purchase_ccy: Mapped[dict] = mapped_column(JSON, default=dict)   # доли USD/CNY/EUR/RUB
+    import_share: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+    cost_shares: Mapped[dict] = mapped_column(JSON, default=dict)    # закупка, логистика, аренда, ФОТ, энергия
+    credit: Mapped[dict] = mapped_column(JSON, default=dict)         # сумма, ставка, плавающая?
+    competitors_import_share: Mapped[Decimal | None] = mapped_column(Numeric(5, 4))
+
+    business: Mapped[Business] = relationship(back_populates="profile")
+
+
+class Upload(Base):
+    __tablename__ = "uploads"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))     # sales, purchases, expenses, bank_statement, ofd
+    filename: Mapped[str] = mapped_column(String(512))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[list] = mapped_column(JSON, default=list)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    business: Mapped[Business] = relationship(back_populates="uploads")
+
+
+class BusinessSeries(Base):
+    __tablename__ = "business_series"
+    __table_args__ = (UniqueConstraint("business_id", "metric", "period", name="uq_business_series"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    metric: Mapped[str] = mapped_column(String(64))   # выручка, чеки, средний чек, себестоимость…
+    period: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(MONEY)
+    upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id", ondelete="SET NULL"))
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str] = mapped_column(String(16), default="info")
+    title: Mapped[str] = mapped_column(String(255))
+    body: Mapped[str | None] = mapped_column(Text)
+    amount_rub: Mapped[Decimal | None] = mapped_column(MONEY)
+    action: Mapped[str | None] = mapped_column(Text)
+    sources: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Action(Base):
+    __tablename__ = "actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(255))
+    effect_rub: Mapped[Decimal | None] = mapped_column(MONEY)
+    due: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), default="open")
+
+
+class Job(Base):
+    """Очередь задач в базе (без Redis на старте)."""
+    __tablename__ = "jobs"
+    __table_args__ = (Index("ix_jobs_status_run_after", "status", "run_after"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    action: Mapped[str] = mapped_column(String(64))
+    object: Mapped[str | None] = mapped_column(String(255))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    ip: Mapped[str | None] = mapped_column(String(64))
+
+
+__all__ = ["Action", "Alert", "AuditLog", "Base", "Business", "BusinessProfile", "BusinessSeries", "Job", "Upload",
+           "User"]

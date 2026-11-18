@@ -1,0 +1,6 @@
+# Тяжёлые модели (необязательно): python -m worker models скачивает их веса.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+chronos-forecasting>=2.3
+timesfm[torch]>=3.0
+sentence-transformers>=3.0

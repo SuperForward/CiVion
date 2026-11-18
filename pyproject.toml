@@ -1,0 +1,17 @@
+[project]
+name = "civion"
+version = "0.1.0"
+description = "CiVion: прогнозы макропоказателей, рисков, ниш и налогов для малого бизнеса в России"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "prototype", "_research", "web", "data", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

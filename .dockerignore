@@ -1,0 +1,10 @@
+.venv
+.git
+data
+logs
+reports
+node_modules
+__pycache__
+.env
+prototype
+_research

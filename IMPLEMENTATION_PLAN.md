@@ -45,29 +45,32 @@
 
 ```
 civion/
-  apps/web/                 Next.js: лендинг (/) и приложение (/app/*)
-  services/api/             FastAPI: auth, бизнесы, загрузки, прогнозы, уведомления, админка
-  services/worker/          воркер: расписание, шаги конвейера, журнал (из sberindex-forecast/worker)
   engine/                   Python-пакет движка (из sberindex-forecast/src)
-    sources/                коннекторы: cbr, moex, fns, emiss, rosstat, sberindex, trudvsem, hh,
+    sources/                коннекторы (планируется): cbr, moex, fns, emiss, rosstat, sberindex, trudvsem, hh,
                             weather, calendar, news_rss, telegram, gdelt, pravo, sozd, regulation
     data/                   сборка рядов, справочники ОКВЭД, городов, ОКТМО
     features/               лаги, календарь, ковариаты
     forecast/               14 моделей + BVAR, DFM-наукаст, сценарии, интервалы
     cpd/                    детекторы сдвигов
     news/                   классификация событий и привязка к нишам и регионам
-    business/               разбор файлов, профиль, прогноз бизнеса, чувствительность, Монте-Карло
-    niches/                 сопоставление с ОКВЭД, сезонность, граф смежности, индексы
-    tax/                    правила по годам, калькулятор режимов
-    advice/                 каталог правил рекомендаций и шаблоны текстов
+    business/               разбор файлов, профиль, прогноз бизнеса, чувствительность, Монте-Карло (планируется)
+    niches/                 сопоставление с ОКВЭД, сезонность, граф смежности, индексы (планируется)
+    tax/                    правила по годам, калькулятор режимов (планируется)
+    advice/                 каталог правил рекомендаций и шаблоны текстов (планируется)
     eval/                   метрики, ансамбли, интервалы
-  configs/                  sources.yaml, metrics.yaml, models.yaml, pipeline.yaml,
+    jobs/                   шаги конвейера: загрузчики, сборка данных, бэктесты (из sberindex-forecast/scripts)
+    config.py  store.py  runlog.py  logs.py  app_service.py
+  worker/                   воркер: расписание, шаги конвейера, журнал запусков (python -m worker)
+  api/                      FastAPI: /health, чтение прогнозов; позже auth, бизнесы, загрузки (python -m api)
+  db/                       SQLAlchemy-модели операционных таблиц, сессия, миграции Alembic (db/migrations)
+  web/                      Next.js: лендинг (/) и приложение (/app/*) (планируется, этап 4)
+  configs/                  pipeline.yaml, models.yaml, news.yaml, cpd.yaml и др.; позже metrics.yaml,
                             tax_rules/2026.yaml, advice_rules.yaml, cities.yaml
-  reference/                ОКВЭД-2, производственный календарь, словари новостей
-  docs/                     ARCHITECTURE.md, DATA_SOURCES.md, METHODOLOGY.md, USER_GUIDE.md, RUNBOOK.md
-  tests/                    pytest (движок, API), Playwright (веб)
+  reference/                справочники: события-шоки, разметка новостей; позже ОКВЭД-2, календарь
+  tests/                    pytest (движок, воркер, API, база); позже Playwright (веб)
   prototype/                текущий прототип лендинга
-  docker-compose.yml  .env.example  README.md
+  docs/                     ARCHITECTURE.md, DATA_SOURCES.md, METHODOLOGY.md, USER_GUIDE.md, RUNBOOK.md (планируется)
+  alembic.ini  pyproject.toml  requirements*.txt  Dockerfile  docker-compose.yml  .env.example  README.md
 ```
 
 ## 3. Схема данных

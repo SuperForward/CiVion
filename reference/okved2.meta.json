@@ -1,0 +1,17 @@
+{
+ "source": "ФНС России, открытые данные: единый реестр субъектов МСП (КодОКВЭД/НаимОКВЭД, редакция ОКВЭД-2)",
+ "source_url": "https://www.nalog.gov.ru/opendata/7707329152-rsmp/",
+ "file": "https://file.nalog.ru/opendata/7707329152-rsmp/data-10112026.zip",
+ "snapshot": "2026-11",
+ "downloaded": "2026-11-18",
+ "rows": 3058,
+ "levels": {
+  "subgroup": 1310,
+  "type": 788,
+  "group": 624,
+  "subclass": 227,
+  "class": 88,
+  "section": 21
+ },
+ "note": "набор Росстата 7708234640-okvedva: файлы данных отдают 404; названия разделов A–U и 19 классов, которых нет отдельной записью в реестре, вписаны вручную (name_source = manual)"
+}

@@ -9,6 +9,7 @@ import { useBusiness } from "@/components/app/BusinessProvider";
 import { Button } from "@/components/ui/Button";
 import { Chip, EmptyState, ErrorState, GlassCard, PageHeader, Skeleton, StatTile } from "@/components/ui/primitives";
 import { FanChart, Legend } from "./charts";
+import { SeasonSources, SeasonStrip } from "@/components/niches/SeasonStrip";
 import { ReadOnlyNote } from "./DataView";
 
 const MONTHS_PREP = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
@@ -191,6 +192,17 @@ function RevenueBlock({ p }: { p: Pulse }) {
       <FanChart history={hist} forecast={rev.points} height={240} label="Выручка: факт и прогноз с коридором P10–P90" testId="pulse-chart" />
       <Legend />
       <p className="text-[13px] leading-relaxed text-ink3">{fc.honesty}</p>
+      {rev.seasonality && !rev.seasonality.flat && (
+        <details className="rounded-lg border border-line/60 bg-glass2 px-4 py-3" data-testid="pulse-season">
+          <summary className="cursor-pointer text-[14px] text-ink2">
+            Сезонность ниши: пики – {rev.seasonality.peak_months.map((x) => ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"][x - 1]).join(", ") || "нет"}; на чём основана
+          </summary>
+          <div className="mt-3 grid gap-3">
+            <SeasonStrip s={rev.seasonality} testId="pulse-season-strip" />
+            <SeasonSources s={rev.seasonality} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }

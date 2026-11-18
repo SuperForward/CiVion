@@ -56,11 +56,12 @@ class Forecast:
     cpi_adjusted: bool = False
     backtest_errors: int = 0
     notes: list[str] = field(default_factory=list)
+    seasonality: dict | None = None            # профиль ниши: 12 коэффициентов, пики, источники, уверенность
 
     def to_dict(self) -> dict:
         return {"metric": self.metric, "method": self.method, "history_months": self.history_months,
                 "interval_method": self.interval_method, "seasonality_source": self.seasonality_source,
-                "cpi_adjusted": self.cpi_adjusted, "notes": self.notes,
+                "cpi_adjusted": self.cpi_adjusted, "notes": self.notes, "seasonality": self.seasonality,
                 "points": [{"period": p.isoformat(), "horizon": i + 1, "p10": round(float(a), 2),
                             "p50": round(float(b), 2), "p90": round(float(c), 2)}
                            for i, (p, a, b, c) in enumerate(zip(self.periods, self.p10, self.p50, self.p90, strict=True))]}
@@ -184,13 +185,15 @@ def forecast_series(y: pd.Series, *, metric: str = "revenue", okved: str | None 
     n = len(y)
     if n < MIN_HISTORY:
         raise NotEnoughHistory(f"Для прогноза нужно хотя бы {MIN_HISTORY} полных месяца данных, загружено {n}.")
-    prof = seasonal_profile(okved, city_id)
+    prof = seasonal_profile(okved, city_id, y if n >= 12 else None)
     cpi_ratio = cpi_ratio_from_mom(cpi_mom_pct, horizon)
     p50, method, notes = _point(y, horizon, prof, cpi_ratio)
     z = _backtest(y, prof, cpi_ratio, hmax=horizon)
     lo, hi, imethod = _bands(p50, n, z, cfg)
     fc = Forecast(metric=metric, periods=_periods(y.index[-1], horizon), p10=lo, p50=p50, p90=hi, method=method,
                   history_months=n, interval_method=imethod, backtest_errors=int(len(z)), notes=notes)
+    fc.seasonality = {**{k: v for k, v in prof.to_dict().items() if k != "components"}, "flat": prof.is_flat,
+                      "used_in_forecast": not method.startswith("ансамбль")}
     if method.startswith("ансамбль"):
         fc.notes.append("Тренд ансамбля взят из вашей истории (она уже содержит прошлую инфляцию), ИПЦ поверх не накладывался.")
     else:
@@ -224,7 +227,7 @@ def forecast_business(revenue: pd.Series, purchases: pd.Series | None = None, *,
             r = out["revenue"]
             m = Forecast(metric="gross_margin", periods=r.periods, p10=r.p10 * ratio, p50=r.p50 * ratio, p90=r.p90 * ratio,
                          method=r.method + " × доля маржи", history_months=len(both), interval_method=r.interval_method,
-                         seasonality_source=r.seasonality_source, cpi_adjusted=r.cpi_adjusted,
+                         seasonality_source=r.seasonality_source, cpi_adjusted=r.cpi_adjusted, seasonality=r.seasonality,
                          notes=[f"Валовая маржа = выручка × {ratio * 100:.1f}% (доля маржи за последние {len(both)} мес.); "
                                 "интервал унаследован от выручки."])
             if ratio < 0:

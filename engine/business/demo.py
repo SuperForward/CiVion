@@ -62,7 +62,7 @@ def ensure_demo(force: bool = False, today: date | None = None) -> int:
             biz = None
         user = _demo_user(db)
         biz = Business(user_id=user.id, name=DEMO_NAME, is_demo=True, city_id="kazan", region_code="92", legal_form="ООО",
-                       tax_regime="УСН 6%", employees=6,
+                       tax_regime="УСН 6%", employees=6, okved_main="47.76", okved_extra=["82.30"],
                        description="Синтетические данные для демонстрации: цветочный магазин в Казани, закупки в рублях, евро и юанях. "
                                    "Цифры придуманы и не относятся к реальной компании.",
                        onboarding={"step": 5, "skipped": [], "done": True})

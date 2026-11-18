@@ -8,6 +8,7 @@ import { useBusiness } from "@/components/app/BusinessProvider";
 import { Button } from "@/components/ui/Button";
 import { Chip, EmptyState, ErrorState, GlassCard, PageHeader, Skeleton, StatTile } from "@/components/ui/primitives";
 import { FanChart, Legend } from "./charts";
+import { SeasonSources, SeasonStrip } from "@/components/niches/SeasonStrip";
 import { ReadOnlyNote } from "./DataView";
 
 const HORIZONS = [1, 3, 6, 12] as const;
@@ -107,6 +108,19 @@ function ForecastBlock({ f }: { f: BizForecast }) {
         </div>
         <FanChart history={hist} forecast={pts} height={380} label={`График: ${metric === "gross_margin" ? "валовая маржа" : "выручка"}, факт и прогноз`} testId="forecast-fan" />
       </GlassCard>
+
+      {m.seasonality && (
+        <GlassCard as="section">
+          <h2 className="mb-1 text-[20px]">Сезонность вашей ниши</h2>
+          <p className="mb-4 text-[13px] text-ink3">
+            {m.seasonality.used_in_forecast === false
+              ? "Этот прогноз строится по вашей истории (≥ 24 мес.), профиль ниши показан для сравнения."
+              : "Профиль ниши и города заложен в прогноз: множитель выручки по месяцам, 1,00 – обычный месяц."}
+          </p>
+          <SeasonStrip s={m.seasonality} testId="forecast-season" />
+          <div className="mt-4 border-t border-line/60 pt-3"><SeasonSources s={m.seasonality} /></div>
+        </GlassCard>
+      )}
 
       <GlassCard as="section">
         <h2 className="mb-2 text-[20px]">На чём основан прогноз</h2>

@@ -1,30 +1,19 @@
 """Сезонный профиль ниши и города: множитель выручки по месяцам года (среднее = 1).
 
-Этап 5: данных по нишам ещё нет, поэтому профиль плоский с честной пометкой источника.
-Этап 6 заполнит его по ОКВЭД и городу (Сбериндекс, Росстат), интерфейс при этом не изменится."""
+Этап 6: профиль считает engine.niches.season (поисковый интерес Google Trends, календарные приоры, погода города,
+собственная история бизнеса); здесь – тонкая обёртка с прежним интерфейсом. Нет данных по нише – профиль плоский
+с честной пометкой источника."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import pandas as pd
 
-import numpy as np
+from engine.niches.season import FLAT_SOURCE, SeasonalProfile
+from engine.niches.season import profile as _profile
 
-FLAT_SOURCE = "нет данных по нише"
-
-
-@dataclass(frozen=True)
-class SeasonalProfile:
-    factors: np.ndarray        # длина 12, индекс 0 – январь; среднее 1
-    source: str
-
-    def factor(self, month: int) -> float:
-        return float(self.factors[month - 1])
-
-    @property
-    def is_flat(self) -> bool:
-        return bool(np.allclose(self.factors, 1.0))
+__all__ = ["FLAT_SOURCE", "SeasonalProfile", "seasonal_profile"]
 
 
-def seasonal_profile(okved: str | None, city_id: str | None) -> SeasonalProfile:
-    """Профиль сезонности для ОКВЭД и города. Пока плоский (source = «нет данных по нише»)."""
-    return SeasonalProfile(np.ones(12), FLAT_SOURCE)
+def seasonal_profile(okved: str | None, city_id: str | None, own: pd.Series | None = None) -> SeasonalProfile:
+    """Профиль сезонности для ОКВЭД и города; own – месячная выручка бизнеса (≥ 12 мес. усиливают профиль собственной сезонностью)."""
+    return _profile(okved, city_id, own)

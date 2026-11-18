@@ -9,6 +9,7 @@ import { Field, FormError } from "@/components/auth/fields";
 import { Button } from "@/components/ui/Button";
 import { GlassCard, PageHeader } from "@/components/ui/primitives";
 import { UploadZone } from "./DataView";
+import { niches, type MatchItem } from "@/lib/niches";
 
 const STEPS = ["О бизнесе", "Город и форма", "Закупки", "Затраты и кредит", "Файлы"];
 const TAX = ["ОСНО", "УСН 6%", "УСН 15%", "АУСН", "ПСН", "НПД"];
@@ -25,6 +26,8 @@ const COSTS: [string, string][] = [
 type Form = {
   name: string;
   description: string;
+  okvedMain: string;
+  okvedExtra: string[];
   city: string;
   legal: string;
   tax: string;
@@ -43,6 +46,8 @@ type Form = {
 const EMPTY: Form = {
   name: "",
   description: "",
+  okvedMain: "",
+  okvedExtra: [],
   city: "",
   legal: "",
   tax: "",
@@ -71,6 +76,8 @@ function fromBusiness(b: Business): Form {
   return {
     name: b.name,
     description: b.description ?? "",
+    okvedMain: b.okved_main ?? "",
+    okvedExtra: b.okved_extra ?? [],
     city: b.city_id ?? "",
     legal: b.legal_form ?? "",
     tax: b.tax_regime ?? "",
@@ -126,6 +133,26 @@ export function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initialised = useRef(false);
+  const [suggest, setSuggest] = useState<MatchItem[] | null>(null);
+  const [suggestBusy, setSuggestBusy] = useState(false);
+  const [suggestMode, setSuggestMode] = useState<string>("");
+
+  const findOkved = async () => {
+    setError(null);
+    if (form.description.trim().length < 3) return setError("Опишите бизнес хотя бы несколькими словами.");
+    setSuggestBusy(true);
+    try {
+      const r = await niches.match(form.description.trim());
+      setSuggest(r.items.slice(0, 3));
+      setSuggestMode(r.mode);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось подобрать код. Повторите.");
+    } finally {
+      setSuggestBusy(false);
+    }
+  };
+  const toggleExtra = (code: string) =>
+    setForm((f) => ({ ...f, okvedExtra: f.okvedExtra.includes(code) ? f.okvedExtra.filter((x) => x !== code) : [...f.okvedExtra, code] }));
 
   // продолжение анкеты: подставляем сохранённое и открываем следующий несохранённый шаг
   useEffect(() => {
@@ -167,7 +194,13 @@ export function Onboarding() {
   };
 
   const saveStep = async (id: number, s: number) => {
-    if (s === 1) await biz.patch(id, { name: form.name.trim() || "Мой бизнес", description: form.description });
+    if (s === 1)
+      await biz.patch(id, {
+        name: form.name.trim() || "Мой бизнес",
+        description: form.description,
+        okved_main: form.okvedMain || null,
+        okved_extra: form.okvedExtra,
+      });
     if (s === 2)
       await biz.patch(id, { city_id: form.city || null, legal_form: form.legal || null, tax_regime: form.tax || null, employees: num(form.employees) });
     if (s === 3) {
@@ -287,8 +320,53 @@ export function Onboarding() {
                   placeholder="Например: продаю цветы и подарки в Казани, закупаю в Голландии и в Китае, есть небольшой интернет-магазин."
                   className="rounded-lg border border-line bg-glass px-3.5 py-3 text-[16px] text-ink outline-none placeholder:text-ink3 focus:border-cyan"
                 />
-                <p className="text-[13px] text-ink3">Это описание позже поможет подобрать код ОКВЭД и сезонность ниши.</p>
+                <p className="text-[13px] text-ink3">По описанию подберём код ОКВЭД: от него зависят сезонность, смежные ниши и индексы ниши.</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button variant="ghost" size="sm" onClick={findOkved} disabled={suggestBusy} data-testid="okved-suggest-btn">
+                    {suggestBusy ? "Подбираем…" : "Подобрать вид деятельности"}
+                  </Button>
+                  {form.okvedMain && !suggest && (
+                    <span className="text-[14px] text-ink2" data-testid="okved-current">Сохранён код: {form.okvedMain}</span>
+                  )}
+                </div>
               </div>
+              {suggest && (
+                <fieldset className="grid gap-2 rounded-lg border border-line bg-glass2 p-4" data-testid="okved-suggestions">
+                  <legend className="px-1 text-[14px] text-ink2">
+                    Похоже на это. Выберите основной вид деятельности{suggestMode === "lexical" ? " (подбор по словам, без модели смысла)" : ""}
+                  </legend>
+                  {suggest.length === 0 && <p className="text-ink2">Ничего не нашлось – попробуйте описать подробнее.</p>}
+                  {suggest.map((m, i) => (
+                    <div key={m.okved} className="grid gap-1 rounded-lg border border-line/60 px-3 py-2">
+                      <label className="flex items-start gap-2 text-[15px]">
+                        <input
+                          type="radio"
+                          name="okved-main"
+                          checked={form.okvedMain === m.okved}
+                          onChange={() => setForm((f) => ({ ...f, okvedMain: m.okved, okvedExtra: f.okvedExtra.filter((x) => x !== m.okved) }))}
+                          data-testid={`okved-option-${m.okved}`}
+                          className="mt-1 h-4 w-4 accent-[var(--cyan)]"
+                        />
+                        <span>
+                          <b className="font-medium">{m.okved}</b> {m.label}
+                          <span className="block text-[13px] text-ink3">{m.name}</span>
+                        </span>
+                      </label>
+                      {i > 0 && form.okvedMain !== m.okved && (
+                        <label className="ml-6 flex items-center gap-2 text-[13px] text-ink2">
+                          <input type="checkbox" checked={form.okvedExtra.includes(m.okved)} onChange={() => toggleExtra(m.okved)} className="h-4 w-4 accent-[var(--cyan)]" data-testid={`okved-extra-${m.okved}`} />
+                          также занимаюсь этим (дополнительный вид)
+                        </label>
+                      )}
+                    </div>
+                  ))}
+                  {form.okvedMain && (
+                    <p className="text-[13px] text-gain" data-testid="okved-confirmed">
+                      Основной вид: {form.okvedMain}{form.okvedExtra.length ? `; дополнительные: ${form.okvedExtra.join(", ")}` : ""}. Сохранится при переходе к следующему шагу.
+                    </p>
+                  )}
+                </fieldset>
+              )}
             </>
           )}
 

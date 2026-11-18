@@ -44,7 +44,7 @@ def _connect(read_only: bool = False, retries: int = 40) -> duckdb.DuckDBPyConne
 
 def _meta(f: Forecast) -> dict:
     return {"interval_method": f.interval_method, "seasonality_source": f.seasonality_source, "cpi_adjusted": f.cpi_adjusted,
-            "backtest_errors": f.backtest_errors, "notes": f.notes}
+            "backtest_errors": f.backtest_errors, "notes": f.notes, "seasonality": f.seasonality}
 
 
 def new_run_id() -> str:

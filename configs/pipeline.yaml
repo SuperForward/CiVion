@@ -125,6 +125,24 @@ steps:
     makes: [data/series/by_source/sberindex.parquet]       # папка для CSV СберИндекса
 
   # --- прежние загрузчики (не переписывались) ---
+  # --- ниши (этап 6): реестр МСП ФНС и поисковый интерес; таблицы – в data/niches.duckdb (отдельный файл: publish_series
+  #     заменяет civion.duckdb целиком), отметка о выполнении каждого шага – reports/niches/<шаг>.json ---
+  - name: fetch_msp_registry
+    group: fetch
+    every_h: 720                 # реестр обновляется ежемесячно: скачать свежий срез и срез годом раньше (~2 ГБ каждый), разобрать потоком (~5 мин на срез)
+    module: engine.niches.run
+    args: [registry, --fetch]
+    code: [engine/niches/run.py, engine/niches/registry.py, engine/niches/store.py]
+    makes: [reports/niches/registry.json]
+
+  - name: fetch_trends
+    group: fetch
+    every_h: 168                 # Google Trends: вежливо (пауза 20 с), не больше 30 запросов за раз, на 429 – стоп без обхода; кэш 30 дней
+    module: engine.niches.run
+    args: [trends, --limit, 30]
+    code: [engine/niches/run.py, engine/niches/trends.py, reference/okved_synonyms.csv]
+    makes: [reports/niches/trends.json]
+
   - name: fetch_news
     group: fetch
     every_h: 6                   # новые дни архива Lenta.ru (последние 3 дня перекачиваются)
@@ -279,6 +297,43 @@ steps:
     code: [engine/macro, engine/forecast/models.py, engine/forecast/foundation.py, configs/metrics.yaml, configs/foundation.yaml]
     makes: [reports/macro/forecasts.parquet, reports/macro/scenarios.parquet]       # + таблицы forecasts, model_metrics, scenarios, macro_runs в data/civion.duckdb
 
+  # --- ниши (этап 6) ---
+  - name: niche_competition
+    group: data
+    quality: false
+    module: engine.niches.run
+    args: [competition]
+    needs: [reports/niches/registry.json]
+    code: [engine/niches/run.py, engine/niches/competition.py, reference/region_population.csv]
+    makes: [reports/niches/competition.json]
+
+  - name: niche_seasonality
+    group: data
+    quality: false
+    module: engine.niches.run
+    args: [seasonality]
+    needs: [data/series/series.parquet]            # погода городов (weather.temp_mean.*)
+    code: [engine/niches/run.py, engine/niches/season.py, engine/niches/trends.py, reference/niche_events.yaml,
+           reference/okved_synonyms.csv, data/raw/trends]
+    makes: [reports/niches/seasonality.json]
+
+  - name: niche_adjacency
+    group: data
+    quality: false
+    module: engine.niches.run
+    args: [adjacency]
+    needs: [reports/niches/registry.json, reports/niches/seasonality.json]
+    code: [engine/niches/run.py, engine/niches/adjacency.py, engine/niches/links.py, reference/okved_links.csv]
+    makes: [reports/niches/adjacency.json]
+
+  - name: niche_indices
+    group: model
+    module: engine.niches.run
+    args: [indices]
+    needs: [reports/niches/competition.json, reports/niches/seasonality.json, reports/macro/forecasts.parquet]
+    code: [engine/niches/run.py, engine/niches/indices.py, engine/niches/links.py, reference/okved_links.csv]
+    makes: [reports/niches/indices.json]
+
   - name: cpd
     group: model
     module: engine.jobs.run_cpd
@@ -350,4 +405,4 @@ schedule:
 # Нет ни того, ни другого – данные собираются из исходников (worker run --force).
 snapshot:
   url: ""
-  include: [data/processed, data/interim, data/sberindex.duckdb, data/series, data/civion.duckdb, data/raw/MANIFEST.csv, reports]
+  include: [data/processed, data/interim, data/sberindex.duckdb, data/series, data/civion.duckdb, data/niches.duckdb, data/raw/MANIFEST.csv, reports]

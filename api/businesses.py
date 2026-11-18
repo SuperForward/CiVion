@@ -75,6 +75,8 @@ class BusinessIn(BaseModel):
     tax_regime: str | None = None
     employees: int | None = Field(None, ge=0, le=1_000_000)
     onboarding: dict | None = None
+    okved_main: str | None = Field(None, max_length=16)
+    okved_extra: list[str] | None = None
 
 
 class BusinessPatch(BaseModel):
@@ -85,6 +87,8 @@ class BusinessPatch(BaseModel):
     tax_regime: str | None = None
     employees: int | None = Field(None, ge=0, le=1_000_000)
     onboarding: dict | None = None
+    okved_main: str | None = Field(None, max_length=16)
+    okved_extra: list[str] | None = None
 
 
 class ProfileIn(BaseModel):
@@ -118,6 +122,15 @@ def _check_shares(d: dict[str, float] | None, keys: tuple[str, ...], what: str) 
     return {k: float(v) for k, v in d.items()}
 
 
+def _check_okved(okved, code: str | None) -> str | None:
+    c = (code or "").strip()
+    if not c:
+        return None
+    if okved.info(c) is None:
+        raise HTTPException(422, f"Код ОКВЭД {c} не найден в справочнике.")
+    return c
+
+
 def _apply_business(biz: Business, body: BusinessIn | BusinessPatch, fields: set[str]) -> None:
     if "legal_form" in fields:
         _check_enum(body.legal_form, LEGAL_FORMS, "Форма")
@@ -141,6 +154,13 @@ def _apply_business(biz: Business, body: BusinessIn | BusinessPatch, fields: set
         biz.description = (body.description or "").strip() or None
     if "employees" in fields:
         biz.employees = body.employees
+    if "okved_main" in fields or "okved_extra" in fields:
+        from engine.niches import okved
+        if "okved_main" in fields:
+            biz.okved_main = _check_okved(okved, body.okved_main)
+        if "okved_extra" in fields:
+            extra = [_check_okved(okved, c) for c in (body.okved_extra or [])][:5]
+            biz.okved_extra = [c for c in dict.fromkeys(extra) if c and c != biz.okved_main]
     if "onboarding" in fields and body.onboarding is not None:
         ob = body.onboarding
         step = ob.get("step", (biz.onboarding or {}).get("step", 1))
@@ -164,7 +184,7 @@ def _profile_out(p: BusinessProfile | None) -> dict:
 def _business_out(db: Session, biz: Business, user: User | None = None) -> dict:
     ups = db.scalars(select(Upload).where(Upload.business_id == biz.id)).all()
     return {"id": biz.id, "name": biz.name, "description": biz.description, "city_id": biz.city_id, "region_code": biz.region_code,
-            "legal_form": biz.legal_form, "tax_regime": biz.tax_regime, "employees": biz.employees, "okved_main": biz.okved_main,
+            "legal_form": biz.legal_form, "tax_regime": biz.tax_regime, "employees": biz.employees, "okved_main": biz.okved_main, "okved_extra": biz.okved_extra or [],
             "is_demo": bool(biz.is_demo), "read_only": bool(biz.is_demo and not (user and user.role == "admin")),
             "onboarding": biz.onboarding or {"step": 1, "skipped": [], "done": False},
             "created_at": biz.created_at.isoformat() if biz.created_at else None,

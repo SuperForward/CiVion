@@ -1,5 +1,6 @@
 /** Клиент API бизнеса (этап 5): бизнесы, профиль, загрузки, прогноз, чувствительность, денежный поток, «Пульс». */
 import { api, type Point } from "./api";
+import type { Seasonality } from "./niches";
 
 export type City = { code: string; name: string; region: string };
 export type Onboarding = { step: number; skipped: number[]; done: boolean };
@@ -24,13 +25,14 @@ export type Business = {
   tax_regime: string | null;
   employees: number | null;
   okved_main: string | null;
+  okved_extra: string[];
   is_demo: boolean;
   read_only: boolean;
   onboarding: Onboarding;
   profile: Profile;
   uploads_count: number;
 };
-export type BusinessPatch = Partial<Pick<Business, "name" | "description" | "city_id" | "legal_form" | "tax_regime" | "employees">> & {
+export type BusinessPatch = Partial<Pick<Business, "name" | "description" | "city_id" | "legal_form" | "tax_regime" | "employees" | "okved_main" | "okved_extra">> & {
   onboarding?: Partial<Onboarding>;
 };
 
@@ -56,6 +58,7 @@ export type BizForecastMetric = {
   run_id: string;
   interval_method: "backtest" | "rule";
   seasonality_source: string | null;
+  seasonality?: Seasonality | null;
   cpi_adjusted: boolean;
   notes: string[];
   points: BizPoint[];

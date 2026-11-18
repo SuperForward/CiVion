@@ -28,7 +28,7 @@ from engine.data.external import (CBR_CODES, CBR_URL, EXT_DIR, NOMINATIM_URL,  #
                                OPEN_METEO_URL, WEATHER_VARS, WIKIDATA_CENTRES_QUERY,
                                WIKIDATA_QUERY, load_mo_coords, region_points)
 
-UA = "sberindex-forecast-research/0.1"
+UA = "CiVion-data/0.1"
 
 
 def curl(args: list[str], out: Path) -> None:

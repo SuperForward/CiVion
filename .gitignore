@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 *.pem
+# публичный корневой сертификат Минцифры (не секрет), см. docs/DATA_SOURCES.md
+!reference/certs/*.pem
 *.key
 *.session
 *.session-journal
@@ -26,10 +28,10 @@ web/out/
 .turbo/
 
 # данные, отчёты, логи (собираются воркером)
-data/
-reports/
-logs/
-uploads/
+/data/
+/reports/
+/logs/
+/uploads/
 *.duckdb
 *.duckdb.wal
 *.sqlite

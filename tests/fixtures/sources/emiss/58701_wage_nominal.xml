@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GenericData xmlns="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message" xmlns:structure="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/structure" xmlns:generic="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/generic">
+<CodeLists>
+ <structure:CodeList id="s_OKFS"><structure:Code value="199"><structure:Description xml:lang="ru">ВСЕГО (по всем формам собственности)</structure:Description></structure:Code></structure:CodeList>
+ <structure:CodeList id="s_OKVED2"><structure:Code value="101.АГ"><structure:Description xml:lang="ru">Всего по обследуемым видам экономической деятельности</structure:Description></structure:Code></structure:CodeList>
+ <structure:CodeList id="s_OKATO">
+  <structure:Code value="643"><structure:Description xml:lang="ru">Российская Федерация</structure:Description></structure:Code>
+  <structure:Code value="45000000000"><structure:Description xml:lang="ru">Город Москва столица Российской Федерации город федерального значения</structure:Description></structure:Code>
+  <structure:Code value="92000000000"><structure:Description xml:lang="ru">Республика Татарстан (Татарстан)</structure:Description></structure:Code>
+ </structure:CodeList>
+</CodeLists>
+<DataSet>
+<generic:Series><generic:SeriesKey><generic:Value concept="s_OKFS" value="199"/><generic:Value concept="s_OKVED2" value="101.АГ"/><generic:Value concept="s_OKATO" value="643"/><generic:Value concept="EI" value="рубль"/><generic:Value concept="PERIOD" value="значение показателя за год"/></generic:SeriesKey><generic:Obs><generic:Time>2022</generic:Time><generic:ObsValue value="65338.3"/></generic:Obs><generic:Obs><generic:Time>2023</generic:Time><generic:ObsValue value="74854.0"/></generic:Obs><generic:Obs><generic:Time>2024</generic:Time><generic:ObsValue value="89069.3"/></generic:Obs></generic:Series>
+<generic:Series><generic:SeriesKey><generic:Value concept="s_OKFS" value="199"/><generic:Value concept="s_OKVED2" value="101.АГ"/><generic:Value concept="s_OKATO" value="45000000000"/><generic:Value concept="EI" value="рубль"/><generic:Value concept="PERIOD" value="значение показателя за год"/></generic:SeriesKey><generic:Obs><generic:Time>2022</generic:Time><generic:ObsValue value="120000.0"/></generic:Obs><generic:Obs><generic:Time>2023</generic:Time><generic:ObsValue value="135000.5"/></generic:Obs><generic:Obs><generic:Time>2024</generic:Time><generic:ObsValue value="150100.0"/></generic:Obs></generic:Series>
+<generic:Series><generic:SeriesKey><generic:Value concept="s_OKFS" value="199"/><generic:Value concept="s_OKVED2" value="101.АГ"/><generic:Value concept="s_OKATO" value="92000000000"/><generic:Value concept="EI" value="рубль"/><generic:Value concept="PERIOD" value="значение показателя за год"/></generic:SeriesKey><generic:Obs><generic:Time>2022</generic:Time><generic:ObsValue value="55000.0"/></generic:Obs><generic:Obs><generic:Time>2023</generic:Time><generic:ObsValue value="62000.0"/></generic:Obs><generic:Obs><generic:Time>2024</generic:Time><generic:ObsValue value="70500.0"/></generic:Obs></generic:Series>
+</DataSet></GenericData>

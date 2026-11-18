@@ -40,7 +40,7 @@ from engine.config import RAW_DIR, load_config  # noqa: E402
 
 
 def _curl(url: str, timeout: int = 120) -> bytes:
-    r = subprocess.run(["curl", "-sS", "-f", "-L", "-A", "Mozilla/5.0", "--max-time", str(timeout), url],
+    r = subprocess.run(["curl", "-sS", "-f", "-L", "-A", "CiVion-data/0.1", "--max-time", str(timeout), url],
                        capture_output=True)
     if r.returncode:
         raise RuntimeError(r.stderr.decode(errors="replace").strip())
@@ -192,7 +192,7 @@ def download_trudvsem(cfg: dict) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"vacancies_{date.today():%Y-%m-%d}.parquet"
     t0 = time.time()
-    proc = subprocess.Popen(["curl", "-sS", "-f", "-L", "-A", "Mozilla/5.0", "--max-time", "7200", cfg["dump_url"]],
+    proc = subprocess.Popen(["curl", "-sS", "-f", "-L", "-A", "CiVion-data/0.1", "--max-time", "7200", cfg["dump_url"]],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     parts, n = [], 0
     try:

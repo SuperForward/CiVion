@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from engine import store  # noqa: E402
-from engine.config import ROOT, load_config  # noqa: E402
+from engine.config import ROOT  # noqa: E402
 from worker import runner, snapshot  # noqa: E402
 
 
@@ -37,8 +37,11 @@ def _status() -> None:
         print(age)
     print(f"пересчёт идёт сейчас: {'да' if runner.is_busy() else 'нет'}")
     print("\nшаги:")
-    for s in runner.plan(load_config("pipeline")):
+    for s in runner.plan(runner.load_pipeline()):
         print(f"  {s['name']:<18} {s['group']:<6} {s['action']:<4} {s['why']}")
+    print("\nисточники данных (свежесть):")
+    from engine.sources import status
+    print(status.format_table(status.rows()))
     print("\nпоследние запуски:")
     for r in store.last_runs(5):
         print(f"  #{r['id']} {r['started']} {r['trigger']:<8} {r['status']:<8} {r['message'] or ''}")

@@ -83,6 +83,23 @@ def is_busy() -> bool:
 
 # ------------------------------------------------------------------ шаги
 
+def load_pipeline() -> dict:
+    """configs/pipeline.yaml. Шаг с ключом source берёт every_h и признак enabled из configs/sources.yaml
+    (единый источник правды о том, как часто и какие источники опрашивать)."""
+    cfg = load_config("pipeline")
+    from engine.sources import registry
+    ents = registry.entries()
+    for s in cfg["steps"]:
+        name = s.get("source")
+        if name:
+            e = ents.get(name)
+            if e is None:
+                raise KeyError(f"шаг {s['name']}: источника {name} нет в configs/sources.yaml")
+            s["every_h"] = e.every_h
+            s["disabled"] = not e.enabled
+    return cfg
+
+
 _SCAN: dict | None = None      # кэш проверки файлов на время одного решения
 
 
@@ -161,6 +178,8 @@ def _decide(s: dict, prev: dict, force: bool, heavy: bool, fetch: bool, only, up
              if any(_feeds(m, n) for m in u.get("makes", []) for n in s.get("needs", []))]
     if only and not chosen:
         return "skip", "не выбран"
+    if s.get("disabled"):
+        return "skip", f"источник {s['source']} отключён в configs/sources.yaml"
     if g == "fetch" and not (fetch or chosen):
         return "skip", "скачивание не по расписанию"
     if g == "fetch" and not (force or chosen) and s.get("every_h"):
@@ -182,6 +201,12 @@ def _decide(s: dict, prev: dict, force: bool, heavy: bool, fetch: bool, only, up
     if prev.get(s["name"]) != fingerprint(s):
         return "run", "изменились входные данные или код"
     return "skip", "актуально"
+
+
+def _gated(step: dict) -> bool:
+    """Шаг data проверяется на качество панели расходов, кроме шагов с quality: false (публикация рядов
+    источников имеет собственные проверки по каждому ряду, engine/sources/quality.py)."""
+    return step["group"] == "data" and step.get("quality", True)
 
 
 def _prev() -> dict:
@@ -376,7 +401,7 @@ def _prune_step_logs() -> None:
 def run(trigger="manual", force=False, heavy=False, fetch=False, only=None,
         echo=print) -> dict:
     """Один прогон. Возвращает {"id", "status", "message"}."""
-    cfg = load_config("pipeline")
+    cfg = load_pipeline()
     try:
         cm = lock()
         cm.__enter__()
@@ -455,7 +480,7 @@ def run(trigger="manual", force=False, heavy=False, fetch=False, only=None,
             if s["group"] != "fetch" and not backed_up:
                 backup()
                 backed_up = True
-            if s["group"] in ("model", "heavy") and not data_done and any(x["group"] == "data" for x in ran):
+            if s["group"] in ("model", "heavy") and not data_done and any(_gated(x) for x in ran):
                 problems = quality_check(cfg.get("quality", {}))
                 data_done = True
                 if problems:
@@ -486,7 +511,7 @@ def run(trigger="manual", force=False, heavy=False, fetch=False, only=None,
             with scan_cache():
                 prints[s["name"]] = fingerprint(s)
 
-        if any(x["group"] == "data" for x in ran) and not data_done:
+        if any(_gated(x) for x in ran) and not data_done:
             problems = quality_check(cfg.get("quality", {}))
             if problems:
                 record("quality", "failed", msg="; ".join(problems))
@@ -593,7 +618,7 @@ def adopt(echo=print) -> list[str]:
     Шаг «принимается», если все его выходы на месте; его входы запоминаются,
     и следующий run пересчитает его только когда они изменятся.
     """
-    cfg = load_config("pipeline")
+    cfg = load_pipeline()
     done = []
     with closing(store.state()) as con, con:
         for s in cfg["steps"]:

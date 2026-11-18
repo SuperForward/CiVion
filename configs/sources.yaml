@@ -1,0 +1,169 @@
+# Реестр источников данных (этап 2): что скачиваем, как часто, с какой задержкой публикации.
+#
+#   class     – класс коннектора (engine/sources/<имя>.py), наследник engine.sources.base.Source
+#   every_h   – как часто воркер опрашивает источник (шаг fetch_<имя> в pipeline.yaml берёт этот интервал)
+#   enabled   – false: источник пропускается с понятной строкой в логе (например, telegram без ключей)
+#   lag_days  – задержка публикации после конца периода (число или {частота: дни}); по ней считается
+#               next_expected_at и статус «опаздывает» в `python -m worker status`
+#   stale_days– свои пределы свежести (дни от последнего периода до сегодня) по частотам D/W/M/Q/Y
+#   params    – настройки конкретного коннектора
+#
+# Проверки качества рядов – раздел quality: ряд, не прошедший их, не публикуется, остальные публикуются.
+
+quality:
+  max_jump_share: 0.05          # доля скачков месяц к месяцу больше 100% (только положительные ряды)
+  jump_skip: ["weather.*", "news_rss.*", "calendar.*"]   # сезонные и счётные ряды: скачки м/м у них нормальны
+  jump_min_points: 8            # на коротких рядах долю скачков не считаем
+  min_publish_share: 0.5        # если рядов стало меньше половины прошлой публикации – публикацию отменить
+  stale_days: {D: 14, W: 45, M: 130, Q: 250, Y: 800}     # последний период не старше предела
+
+sources:
+  cbr:
+    class: engine.sources.cbr.CbrSource
+    every_h: 12
+    lag_days: {D: 1, M: 15}
+    params:
+      start_year: 2013
+      # коды валют ЦБ (XML_valFull.asp): USD, EUR, CNY, TRY (за 10 ед.), KZT (за 100), AED
+      currencies: {USD: R01235, EUR: R01239, CNY: R01375, TRY: R01700J, KZT: R01335, AED: R01230}
+      deposits_url: https://www.cbr.ru/vfs/statistics/BankSector/Borrowings/02_06_Dep_ind.xlsx
+
+  moex:
+    class: engine.sources.moex.MoexSource
+    every_h: 12
+    lag_days: 1
+    params:
+      delay_s: 0.5                 # ISS не ограничивает жёстко, но не частим
+      brent_assetcode: BR          # фьючерсы BR-<мес>.<год>: непрерывный ряд из ближайших контрактов
+      history_from: "2021-01-01"
+      zcyc_backfill_days: 120      # кривая ОФЗ отдаётся по дню: первый запуск добирает столько дней назад
+      tenors: [0.25, 0.5, 0.75, 1, 2, 3, 5, 7, 10]
+
+  fns_forms:
+    class: engine.sources.fns_forms.FnsFormsSource
+    every_h: 168
+    lag_days: {M: 45, Q: 60, Y: 120}
+    stale_days: {M: 150, Q: 250, Y: 800}
+    max_jump_share: 0.3           # помесячные налоговые потоки по малым регионам сильно скачут (платежи по срокам)
+    params:
+      index_url: https://www.nalog.gov.ru/rn77/related_activities/statistics_and_analytics/forms/
+      year_from: 2021
+      opendata_usn_url: https://www.nalog.gov.ru/opendata/7707329152-usn/
+      # Формы: tag – как на странице форм, key – часть series_id, raw_prefix – имя сырых файлов в data/raw/fns,
+      # freq – частота ряда. Показатель: sheet – начало имени листа (до дефиса), col – код графы в строке «А»,
+      # book – часть имени книги внутри zip (1-НМ). Подробности и смысл рядов – engine/sources/fns_forms.py.
+      forms:
+        - key: 1nm
+          tag: "1-НМ"
+          raw_prefix: 1nm            # файлы 1nm_<дата>.zip качал и прежний шаг: их читает build_extra
+          freq: M
+          indicators:
+            - {id: received_total, book: "Поступление налогов по территориям", sheet: "1000", col: "1000", unit: "тыс. руб. за месяц", ytd: true, name: "поступило налогов, сборов и иных платежей, всего"}
+            - {id: received_local, book: "Поступление налогов по территориям", sheet: "1000", col: "1000.4", unit: "тыс. руб. за месяц", ytd: true, name: "из них поступило в местные бюджеты"}
+            - {id: ndfl_received, book: "Поступление налогов по территориям", sheet: "1130", col: "1130", unit: "тыс. руб. за месяц", ytd: true, name: "поступило НДФЛ"}
+            - {id: ndfl_agents, book: "Поступление налогов по территориям", sheet: "1130", col: "1140.3", unit: "тыс. руб. за месяц", ytd: true, name: "НДФЛ, удержанный налоговыми агентами (прокси фонда оплаты труда)"}
+            - {id: accrued_total, book: "Начислено по территориям", sheet: "1000", col: "1000", unit: "тыс. руб. за месяц", ytd: true, name: "начислено налогов, сборов и иных платежей к уплате, всего"}
+        - key: 5usn
+          tag: "5-УСН"
+          raw_prefix: 5usn
+          freq: Y
+          indicators:
+            - {id: taxpayers_filed, sheet: "2000", col: "2000.1", unit: "ед.", name: "число налогоплательщиков, представивших декларации по УСН"}
+            - {id: tax_base_income, sheet: "1010", col: "1100.1", unit: "тыс. руб.", name: "налоговая база (объект «доходы»)"}
+            - {id: tax_base_income_expenses, sheet: "1010", col: "1200.1", unit: "тыс. руб.", name: "налоговая база (объект «доходы минус расходы»)"}
+            - {id: tax_calculated, sheet: "1300", col: "1300.1", unit: "тыс. руб.", name: "сумма исчисленного налога"}
+        - key: 5tur
+          tag: "5-ТУР"
+          raw_prefix: 5tur
+          freq: Q
+          indicators:
+            - {id: taxpayers, sheet: "100", col: "100.1", unit: "ед. (на отчётную дату)", name: "число плательщиков туристического налога"}
+            - {id: tax_calculated, sheet: "400", col: "400.1", unit: "тыс. руб. за квартал", ytd: true, name: "исчисленный туристический налог"}
+            - {id: tax_payable, sheet: "800", col: "800.1", unit: "тыс. руб. за квартал", ytd: true, name: "туристический налог к уплате в бюджет"}
+        - key: patent
+          tag: "1-ПАТЕНТ"           # у ФНС нет формы «5-ПСН»: статистику по патентной системе даёт 1-ПАТЕНТ
+          raw_prefix: 1patent
+          freq: Q
+          indicators:
+            - {id: patents_issued, sheet: "1000", col: "1", unit: "ед. за квартал", ytd: true, name: "выдано патентов, всего"}
+            - {id: potential_income, sheet: "1000", col: "5", unit: "тыс. руб.", name: "потенциально возможный годовой доход ИП по патентам, всего"}
+        - key: 5np
+          tag: "5-НП"
+          raw_prefix: 5np
+          freq: M
+          enabled: false             # ФНС прекратила публикацию 5-НП (акцизы на нефтепродукты) после 01.2023
+          indicators: []
+        - key: 4nm
+          tag: "4-НМ"
+          raw_prefix: 4nm
+          freq: M
+          enabled: false             # ФНС прекратила публикацию 4-НМ (задолженность) после 01.2019
+          indicators: []
+
+  emiss:
+    class: engine.sources.emiss.EmissSource
+    every_h: 720
+    lag_days: {M: 60, Q: 90, Y: 240}
+    stale_days: {M: 220, Q: 300, Y: 800}
+
+  rosstat:
+    class: engine.sources.rosstat.RosstatSource
+    every_h: 24
+    lag_days: {W: 3, M: 15}
+    params:
+      price_page: https://rosstat.gov.ru/statistics/price
+      retail_page: https://rosstat.gov.ru/statistics/roznichnayatorgovlya
+      cert_bundle: reference/certs/russian_trusted_root_ca.pem
+
+  trudvsem:
+    class: engine.sources.trudvsem.TrudvsemSource
+    every_h: 168
+    lag_days: 7
+
+  weather:
+    class: engine.sources.weather.WeatherSource
+    every_h: 24
+    lag_days: 7
+    params:
+      delay_s: 4                   # у бесплатного API лимит на «вес» запросов; длинная история = тяжёлый запрос
+      retries: 3
+      start_year: 2019
+      archive_url: https://archive-api.open-meteo.com/v1/archive
+
+  calendar:
+    class: engine.sources.calendar.CalendarSource
+    every_h: 168
+    lag_days: 0
+    stale_days: {M: 400}
+    params:
+      years_ahead: 1
+      year_from: 2018
+
+  news_rss:
+    class: engine.sources.news_rss.NewsRssSource
+    every_h: 1
+    lag_days: 0
+    params:
+      feeds:
+        interfax: https://www.interfax.ru/rss.asp
+        rbc: https://rssexport.rbc.ru/rbcnews/news/30/full.rss
+        kommersant: https://www.kommersant.ru/RSS/news.xml
+        tass: https://tass.ru/rss/v2.xml
+        lenta: https://lenta.ru/rss/news
+        vedomosti: https://www.vedomosti.ru/rss/news
+
+  telegram:
+    class: engine.sources.telegram.TelegramSource
+    enabled: false
+    note: нужны TELEGRAM_API_ID, TELEGRAM_API_HASH, TELEGRAM_SESSION в окружении (см. .env.example)
+    every_h: 1
+    lag_days: 0
+    params:
+      channels: [centralbank_rus, minfin, nalog_ru]
+      limit: 200
+
+  sberindex:
+    class: engine.sources.sberindex.SberIndexSource
+    every_h: 24
+    lag_days: 60
+    stale_days: {M: 400}

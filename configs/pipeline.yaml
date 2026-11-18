@@ -12,7 +12,8 @@
 #
 # group:
 #   fetch  – скачивание из интернета; идёт только по расписанию (fetch_every_h)
-#            или с --fetch, и его сбой не останавливает пересчёт.
+#            или с --fetch, и его сбой не останавливает пересчёт. Шаги fetch_<источник> с ключом source
+#            берут every_h и enabled из configs/sources.yaml; источник недоступен – код 3, «отложено».
 #   data   – сборка данных; после неё проверка качества (quality).
 #   model  – модели и детекторы.
 #   heavy  – долгие исследования: только с --heavy или раз в heavy_every_d дней.
@@ -34,22 +35,96 @@ steps:
     code: [engine/jobs/download_pmo.py, engine/data/pmo.py, configs/pmo_indicators.yaml]
     makes: [data/raw/rosstat/pmo]
 
-  - name: fetch_vacancies
+  # --- источники этапа 2: один шаг на источник (engine/sources, configs/sources.yaml) ---
+  - name: fetch_cbr
     group: fetch
-    every_h: 168                 # срез вакансий «Работы России» раз в неделю (~2 ГБ потоком)
-    module: engine.jobs.download_extra
-    args: [--only, trudvsem]
-    code: [engine/jobs/download_extra.py, configs/extra_sources.yaml]
-    makes: [data/raw/trudvsem]
+    source: cbr                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [cbr]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/cbr.py, configs/sources.yaml]
+    makes: [data/series/by_source/cbr.parquet]       # курсы, ключевая ставка, инфляция, RUONIA, вклады
 
-  - name: fetch_regional
+  - name: fetch_moex
     group: fetch
-    every_h: 720                 # ЕМИСС, ЦБ, ФНС 1-НМ: помесячные и квартальные ряды
-    module: engine.jobs.download_extra
-    args: [--only, "emiss,cbr,fns"]
-    code: [engine/jobs/download_extra.py, configs/extra_sources.yaml, engine/data/emiss.py]
-    makes: [data/raw/cbr/deposits_households.xlsx, data/raw/fns]
+    source: moex                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [moex]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/moex.py, configs/sources.yaml]
+    makes: [data/series/by_source/moex.parquet]       # кривая ОФЗ, Brent, курсы биржи
 
+  - name: fetch_fns_forms
+    group: fetch
+    source: fns_forms                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [fns_forms]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/fns_forms.py, configs/sources.yaml]
+    makes: [data/series/by_source/fns_forms.parquet]       # статформы ФНС по регионам (1-НМ, 5-УСН, ...) и открытые данные 5-УСН
+
+  - name: fetch_emiss
+    group: fetch
+    source: emiss                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [emiss]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/emiss.py, configs/sources.yaml]
+    makes: [data/series/by_source/emiss.parquet]       # ЕМИСС: региональные показатели (ручные длинные ряды имеют приоритет)
+
+  - name: fetch_rosstat
+    group: fetch
+    source: rosstat                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [rosstat]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/rosstat.py, configs/sources.yaml]
+    makes: [data/series/by_source/rosstat.parquet]       # недельные цены, ИПЦ, оборот розницы (свой доверенный сертификат только для rosstat.gov.ru)
+
+  - name: fetch_trudvsem
+    group: fetch
+    source: trudvsem                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [trudvsem]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/trudvsem.py, configs/sources.yaml]
+    makes: [data/series/by_source/trudvsem.parquet]       # срез вакансий «Работы России» (~2 ГБ потоком)
+
+  - name: fetch_weather
+    group: fetch
+    source: weather                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [weather]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/weather.py, configs/sources.yaml]
+    makes: [data/series/by_source/weather.parquet]       # Open-Meteo, 13 городов
+
+  - name: fetch_calendar
+    group: fetch
+    source: calendar                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [calendar]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/calendar.py, configs/sources.yaml]
+    makes: [data/series/by_source/calendar.parquet]       # производственный календарь
+
+  - name: fetch_news_rss
+    group: fetch
+    source: news_rss                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [news_rss]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/news_rss.py, configs/sources.yaml]
+    makes: [data/series/by_source/news_rss.parquet]       # заголовки новостей: только название, ссылка, время, рубрика
+
+  - name: fetch_telegram
+    group: fetch
+    source: telegram                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [telegram]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/telegram.py, configs/sources.yaml]
+    makes: [data/series/by_source/telegram.parquet]       # каналы Telegram (выключен без ключей)
+
+  - name: fetch_sberindex
+    group: fetch
+    source: sberindex                  # every_h и enabled берутся из configs/sources.yaml
+    module: engine.jobs.run_source
+    args: [sberindex]
+    code: [engine/jobs/run_source.py, engine/sources/base.py, engine/sources/sberindex.py, configs/sources.yaml]
+    makes: [data/series/by_source/sberindex.parquet]       # папка для CSV СберИндекса
+
+  # --- прежние загрузчики (не переписывались) ---
   - name: fetch_news
     group: fetch
     every_h: 6                   # новые дни архива Lenta.ru (последние 3 дня перекачиваются)
@@ -72,6 +147,14 @@ steps:
     makes: [data/raw/acts]
 
   # --- сборка данных ------------------------------------------------------
+  - name: publish_series
+    group: data
+    quality: false               # у рядов свои проверки (engine/sources/quality.py), панель расходов не затрагивается
+    module: engine.jobs.publish_series
+    needs: [data/series/by_source]
+    code: [engine/jobs/publish_series.py, engine/sources/store.py, engine/sources/quality.py, configs/sources.yaml]
+    makes: [data/series/series.parquet, data/series/series_meta.parquet, data/civion.duckdb]
+
   - name: build_mo_map
     group: data
     module: engine.jobs.build_mo_map
@@ -232,7 +315,7 @@ quality:
 
 schedule:
   check_every_min: 60          # как часто воркер просыпается
-  fetch_every_h: 6             # проверка источников не чаще; у каждого шага свой интервал (every_h)
+  fetch_every_h: 1             # как часто воркер проверяет, чьё время пришло; у каждого источника свой интервал (sources.yaml)
   heavy_every_d: 7             # тяжёлые шаги не чаще
   retry_after_fail_min: 60     # после неудачи (нет сети, упал шаг) – не раньше
   # Приложение само запускает воркер, если он не работает по расписанию:
@@ -247,4 +330,4 @@ schedule:
 # Нет ни того, ни другого – данные собираются из исходников (worker run --force).
 snapshot:
   url: ""
-  include: [data/processed, data/interim, data/sberindex.duckdb, data/raw/MANIFEST.csv, reports]
+  include: [data/processed, data/interim, data/sberindex.duckdb, data/series, data/civion.duckdb, data/raw/MANIFEST.csv, reports]

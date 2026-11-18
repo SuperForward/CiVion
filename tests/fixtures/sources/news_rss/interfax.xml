@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="https://www.w3.org/2005/Atom">
+  <channel>
+    <title>Интерфакс</title>
+    <link>https://www.interfax.ru</link>
+    <description>Интерфакс</description>
+    <image>
+      <url>https://www.interfax.ru/img/logo200.png</url>
+      <title>Интерфакс</title>
+      <link>https://www.interfax.ru</link>
+    </image>
+    <item>
+      <title>Еврокомиссия учредила Управление ЕС по вопросам санкций</title>
+      <link>https://www.interfax.ru/world/1129861</link>
+      <description>ЕК также назначила нового спецпредставителя по их реализации</description>
+      <category>В мире</category>
+      <pubDate>Wed, 18 Nov 2026 15:54:00 +0300</pubDate>
+      <guid>https://www.interfax.ru/world/1129861</guid>
+    </item><item>
+      <title>Законопроекты о передаче СИП дел о принудительных лицензиях приняты в первом чтении</title>
+      <link>https://www.interfax.ru/russia/1129859</link>
+      <description>Госдума приняла в первом чтении пакет законопроектов, по которым дела о предоставлении и прекращении действия принудительных простых (неисключительных) лицензий на изобретения, полезные модели, промышленные образцы и селекционные достижения предлагается относить к подсудности Суда по интеллектуальным правам (СИП) в качестве первой инстанции.</description>
+      <category>В России</category>
+      <pubDate>Wed, 18 Nov 2026 15:54:00 +0300</pubDate>
+      <guid>https://www.interfax.ru/russia/1129859</guid>
+    </item><item>
+      <title>Дептранс Москвы предупредил о возможных пробках вечером из-за снега</title>
+      <link>https://www.interfax.ru/moscow/1129858</link>
+      <description>На проспекте Мира из-за ДТП образовалась двухкилометровая пробка</description>
+      <category>Москва</category>
+      <pubDate>Wed, 18 Nov 2026 15:35:00 +0300</pubDate>
+      <guid>https://www.interfax.ru/moscow/1129858</guid>
+    </item></channel></rss>

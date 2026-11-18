@@ -1,0 +1,19 @@
+# Стартовые города CiVion: из них берутся погода (Open-Meteo) и привязка рядов к регионам.
+#   code    – короткий латинский код (идёт в geo_code рядов уровня city)
+#   region  – код региона по ОКАТО/ОКТМО (первые 2 знака; как в reference/regions.csv)
+#   oktmo   – код городского округа (ОКТМО), 8 знаков
+#   lat/lon – координаты центра города (градусы)
+cities:
+  - {code: moscow,      name: Москва,           region: "45", oktmo: "45000000", lat: 55.7558, lon: 37.6173}
+  - {code: spb,         name: Санкт-Петербург,  region: "40", oktmo: "40000000", lat: 59.9343, lon: 30.3351}
+  - {code: kazan,       name: Казань,           region: "92", oktmo: "92701000", lat: 55.7887, lon: 49.1221}
+  - {code: ekaterinburg, name: Екатеринбург,    region: "65", oktmo: "65701000", lat: 56.8389, lon: 60.6057}
+  - {code: novosibirsk, name: Новосибирск,      region: "50", oktmo: "50701000", lat: 55.0084, lon: 82.9357}
+  - {code: nnovgorod,   name: Нижний Новгород,  region: "22", oktmo: "22701000", lat: 56.2965, lon: 43.9361}
+  - {code: krasnodar,   name: Краснодар,        region: "03", oktmo: "03701000", lat: 45.0355, lon: 38.9753}
+  - {code: samara,      name: Самара,           region: "36", oktmo: "36701000", lat: 53.1959, lon: 50.1002}
+  - {code: rostov,      name: Ростов-на-Дону,   region: "60", oktmo: "60701000", lat: 47.2357, lon: 39.7015}
+  - {code: ufa,         name: Уфа,              region: "80", oktmo: "80701000", lat: 54.7388, lon: 55.9721}
+  - {code: chelyabinsk, name: Челябинск,        region: "75", oktmo: "75701000", lat: 55.1644, lon: 61.4368}
+  - {code: perm,        name: Пермь,            region: "57", oktmo: "57701000", lat: 58.0105, lon: 56.2502}
+  - {code: voronezh,    name: Воронеж,          region: "20", oktmo: "20701000", lat: 51.6720, lon: 39.1843}

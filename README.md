@@ -5,7 +5,8 @@ CiVion – веб-приложение, которое прогнозирует 
 показывает готовые результаты с интервалами, источниками и датами обновления.
 
 Общая идея и метрики – [PLAN.md](PLAN.md), порядок работ – [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
-Сейчас готов этап 1 (фундамент): движок, воркер, API, операционная база, логи, CI.
+Готовы этап 1 (фундамент: движок, воркер, API, операционная база, логи, CI) и этап 2 (платформа данных: коннекторы
+источников, единое хранилище рядов, проверки качества и свежесть, см. [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).
 
 ## Быстрый старт (Windows, Git Bash или PowerShell)
 
@@ -14,7 +15,8 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt
 .venv/Scripts/alembic upgrade head       # создать таблицы
 .venv/Scripts/python -m api              # http://127.0.0.1:8000  (/health, /docs)
-.venv/Scripts/python -m worker status    # состояние шагов конвейера
+.venv/Scripts/python -m worker status    # состояние шагов конвейера и свежесть источников данных
+.venv/Scripts/python -m worker run --fetch  # скачать все источники, проверить, опубликовать ряды в data/civion.duckdb
 .venv/Scripts/python -m pytest -q        # тесты (без данных часть тестов пропускается)
 .venv/Scripts/python -m ruff check .     # линтер
 ```
@@ -29,6 +31,7 @@ python -m venv .venv
 | папка | что внутри |
 |---|---|
 | `engine/` | движок: данные, признаки, модели прогноза, детекторы сдвигов, новости, метрики |
+| `engine/sources/` | коннекторы источников (ЦБ, Мосбиржа, ФНС, ЕМИСС, Росстат, погода, календарь, новости и др.), хранилище рядов, проверки качества |
 | `engine/jobs/` | шаги конвейера: загрузчики источников, сборка данных, бэктесты |
 | `worker/` | воркер: расписание, проверки качества, откат к хорошим данным, журнал запусков |
 | `api/` | FastAPI: `python -m api` |

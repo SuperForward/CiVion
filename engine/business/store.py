@@ -54,7 +54,7 @@ def new_run_id() -> str:
 def save(business_id: int, forecasts: list[Forecast], run_id: str | None = None) -> str:
     """Заменить прогнозы бизнеса (прежние строки удаляются)."""
     run_id = run_id or new_run_id()
-    _cache.pop(business_id, None)
+    _cache.pop((str(db_path()), business_id), None)
     with _lock:
         con = _connect()
         try:
@@ -72,7 +72,7 @@ def save(business_id: int, forecasts: list[Forecast], run_id: str | None = None)
 
 
 def clear(business_id: int) -> None:
-    _cache.pop(business_id, None)
+    _cache.pop((str(db_path()), business_id), None)
     if not db_path().exists():
         return
     with _lock:
@@ -84,17 +84,18 @@ def clear(business_id: int) -> None:
             con.close()
 
 
-_cache: dict[int, tuple[float, list[dict]]] = {}
+_cache: dict[tuple, tuple[float, list[dict]]] = {}
 CACHE_TTL = 10.0        # секунд: экраны «Пульс», «Прогноз», «Риски» читают прогноз по нескольку раз за запрос
 
 
 def load(business_id: int) -> list[dict]:
     """Прогноз бизнеса из кэша (10 с, сбрасывается при save/clear в этом процессе; воркер в другом процессе виден через TTL)."""
-    hit = _cache.get(business_id)
+    key = (str(db_path()), business_id)
+    hit = _cache.get(key)
     if hit and time.monotonic() - hit[0] < CACHE_TTL:
         return [dict(r) for r in hit[1]]
     rows = _load_uncached(business_id)
-    _cache[business_id] = (time.monotonic(), rows)
+    _cache[key] = (time.monotonic(), rows)
     return [dict(r) for r in rows]
 
 

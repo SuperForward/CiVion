@@ -9,8 +9,17 @@ ACCENT, BAND, LOSS, GAIN = "#2f6fb0", "#2f6fb02e", "#c0463a", "#2b8a57"
 MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
 
 
+def _num(v):
+    """Число или None (пустое, неопределённое значение шаблона и нечисловое – None)."""
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError, Exception):      # noqa: BLE001  jinja2.Undefined бросает собственное исключение
+        return None
+
+
 def rub(v) -> str:
     """1 579 950 ₽"""
+    v = _num(v)
     if v is None:
         return "н/д"
     return f"{round(float(v)):,}".replace(",", " ").replace("-", "−") + " ₽"
@@ -18,6 +27,7 @@ def rub(v) -> str:
 
 def mln(v) -> str:
     """1,58 млн ₽ (для крупных сумм) или тыс. ₽"""
+    v = _num(v)
     if v is None:
         return "н/д"
     x = float(v)
@@ -27,11 +37,18 @@ def mln(v) -> str:
 
 
 def pct(v, digits: int = 0) -> str:
-    return "н/д" if v is None else f"{float(v) * 100:.{digits}f}%".replace(".", ",")
+    v = _num(v)
+    return "н/д" if v is None else f"{v * 100:.{digits}f}%".replace(".", ",")
 
 
-def month_label(iso: str, short: bool = True) -> str:
-    y, m = int(iso[:4]), int(iso[5:7])
+def month_label(iso, short: bool = True) -> str:
+    """«ноя 26» / «ноя 2026»; для пустого или непонятного значения – «—»."""
+    try:
+        y, m = int(str(iso)[:4]), int(str(iso)[5:7])
+        if not 1 <= m <= 12:
+            return "—"
+    except (TypeError, ValueError):
+        return "—"
     return f"{MONTHS[m - 1]} {str(y)[2:]}" if short else f"{MONTHS[m - 1]} {y}"
 
 

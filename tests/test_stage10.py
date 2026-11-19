@@ -593,3 +593,92 @@ def test_upload_key_rotation(tmp_path, monkeypatch):
     assert storage.rotate(old, new) == 1
     monkeypatch.setenv("UPLOAD_KEY", new)
     assert storage.load(7, "a" * 64, ".csv").decode() == "дата;сумма\n"
+
+
+def test_e2e_seed_is_idempotent(tmp_path, monkeypatch):
+    from sqlalchemy import func, select
+
+    from db.models import Alert, Business, User
+    from db.session import get_engine
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'seed.sqlite').as_posix()}")
+    monkeypatch.delenv("CIVION_ENV", raising=False)
+    get_engine.cache_clear()
+    from scripts import e2e_seed
+    first = e2e_seed.seed(with_demo=False)
+    second = e2e_seed.seed(with_demo=False)
+    assert first == second
+    s = db()
+    assert s.scalar(select(func.count()).select_from(User)) == 2
+    assert s.scalar(select(func.count()).select_from(Business)) == 1
+    assert s.scalar(select(func.count()).select_from(Alert).where(Alert.read_at.is_(None))) == 4
+    assert s.scalar(select(User.role).where(User.email == "e2e-admin@example.com")) == "admin"
+    s.close()
+    monkeypatch.setenv("CIVION_ENV", "prod")
+    with pytest.raises(SystemExit):
+        e2e_seed.seed(with_demo=False)
+    get_engine().dispose()
+    get_engine.cache_clear()
+
+
+# ---------------------------------------------------------------- отчёт: устойчивость к пустым данным
+
+def _empty_ctx(**over):
+    from datetime import date
+    d = {"business": {"id": 1, "name": "Б", "city_id": None, "okved": None, "legal_form": None, "tax_regime": None, "employees": None,
+                      "is_demo": False}, "today": date(2026, 11, 19), "period": date(2026, 11, 1), "pulse": {}, "forecast": {},
+         "cash": {}, "factors": [], "headlines": [], "taxes": {}, "plan": {"items": []}, "events": [], "niche": None, "macro": None,
+         "sources": []}
+    d.update(over)
+    return d
+
+
+def test_month_label_and_money_filters_tolerate_none():
+    from engine.reports import charts as C
+    assert C.month_label(None) == "—" and C.month_label("") == "—" and C.month_label("мусор") == "—" and C.month_label("2026-13-01") == "—"
+    assert C.rub(None) == "н/д" and C.mln("x") == "н/д" and C.pct(None) == "н/д"
+    from jinja2 import Undefined
+    assert C.rub(Undefined()) == "н/д"
+
+
+def test_report_renders_revenue_without_forecast():
+    """Есть продажи, прогноз не посчитан: last_month пуст, точек нет – отчёт всё равно строится."""
+    from engine.reports import render
+    fc = {"business_id": 1, "available": False, "history_months": 5, "last_month": None, "history": [{"period": "2026-06-01", "value": 100.0}],
+          "forecasts": {"revenue": {"metric": "revenue", "method": "m", "history_months": 5, "points": []}}, "reason": "Прогноз ещё считается."}
+    html = render.render_html(_empty_ctx(forecast=fc, pulse={"forecast": fc}))
+    assert "Прогноз ещё не рассчитан" in html and html.count('class="page') == 8
+    # частично заполненные точки и пустые вложенные поля
+    fc2 = {"history": [], "last_month": None, "forecasts": {"revenue": {"method": "m", "points": [
+        {"period": "2026-11-01", "p10": 1.0, "p50": 2.0, "p90": 3.0}, {"period": None, "p10": None, "p50": None, "p90": None}]}}}
+    html = render.render_html(_empty_ctx(forecast=fc2, cash={"available": True, "months": ["2026-11-01"], "fan": {"p10": [1], "p50": [2], "p90": [3]}, "prob_gap": {}},
+                                         taxes={"available": True, "comparison": []}, events=[{"title": "T", "kind_name": "К", "published_at": None, "source": "s", "url": "u", "impact": None}],
+                                         factors=[{"name": "Курс", "effects": {}}],
+                                         niche={"computed": True, "name": "Н", "label": None, "city_name": None, "indices": [{"name": "I", "value": None, "explanation": ""}],
+                                                "seasonality": {}, "adjacent": [], "competition": {"count": 1, "per_10k": None, "snapshot": None}}))
+    assert "<html" in html and html.count('class="page') == 8
+
+
+def test_report_renders_without_data_and_for_demo():
+    from engine.reports import render
+    assert render.render_html(_empty_ctx()).count('class="page') == 8
+    demo = db_demo_context()
+    if demo is None:
+        pytest.skip("демо-бизнеса нет в рабочей базе")
+    html = render.render_html(demo)
+    assert html.count('class="page') == 8 and "Цветочный" in html
+
+
+def db_demo_context():
+    """Демо-бизнес из рабочей базы (если есть), контекст отчёта через engine.reports.data."""
+    try:
+        from db.session import SessionLocal
+        from engine.business import demo
+        from engine.reports import data
+        s = SessionLocal()
+        try:
+            biz = demo.find_demo(s)
+            return data.collect(s, biz) if biz is not None else None
+        finally:
+            s.close()
+    except Exception:      # noqa: BLE001  нет базы или таблиц – тест пропускается
+        return None

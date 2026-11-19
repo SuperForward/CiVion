@@ -63,7 +63,7 @@
     {% if niche and niche.city_name %}<tr><td>Город</td><td>{{ niche.city_name }}</td></tr>{% endif %}
     {% if business.okved %}<tr><td>ОКВЭД</td><td>{{ business.okved }}{% if niche %} · {{ niche.name }}{% endif %}</td></tr>{% endif %}
     {% if business.legal_form or business.tax_regime %}<tr><td>Форма и режим</td><td>{{ business.legal_form or "" }} {{ business.tax_regime or "" }}</td></tr>{% endif %}
-    {% if rev.available %}<tr><td>История продаж</td><td>{{ rev.months }} мес., последний полный месяц – {{ forecast.last_month | ml(false) }}</td></tr>{% endif %}
+    {% if rev.available %}<tr><td>История продаж</td><td>{% if forecast.last_month %}{{ rev.months or "—" }} мес., последний полный месяц – {{ forecast.last_month | ml(false) }}{% else %}прогноз ещё не рассчитан{% endif %}</td></tr>{% endif %}
   </table>
 
   <h2 style="margin-top:14pt">Главное в рублях</h2>
@@ -75,7 +75,7 @@
       <div class="v">{{ rev.sum_p50_12 | mln if rev.available else "н/д" }}</div>
       <div class="h">{% if rev.available and rev.margin_sum_12 %}валовая маржа около {{ rev.margin_sum_12 | mln }}{% else %}по прогнозу P50{% endif %}</div></div>
     <div class="tile"><div class="k">Вероятность кассового разрыва за 6 месяцев</div>
-      <div class="v {{ 'neg' if cash_v.available and cash_v.prob['6'] >= 0.15 else '' }}">{{ (cash_v.prob['6'] | pct) if cash_v.available else "н/д" }}</div>
+      <div class="v {{ 'neg' if cash_v.available and (cash_v.prob.get('6') or 0) >= 0.15 else '' }}">{{ (cash_v.prob.get('6') | pct) if cash_v.available else "н/д" }}</div>
       <div class="h">{% if cash_v.available %}{% if cash_v.shortfall %}при неудачном развитии не хватит до {{ cash_v.shortfall | mln }}{% else %}запас денег достаточный{% endif %}{% else %}нужны остаток на счёте и продажи{% endif %}</div></div>
     <div class="tile"><div class="k">Налоги: возможная экономия в год</div>
       <div class="v {{ 'pos' if tax_v.rec and tax_v.rec.saving_vs_current else '' }}">{{ (tax_v.rec.saving_vs_current | mln) if tax_v.available and tax_v.rec and tax_v.rec.saving_vs_current else ("0 ₽" if tax_v.available else "н/д") }}</div>
@@ -83,8 +83,8 @@
   </div>
   {% if plan.total_effect_rub %}<div class="box gain"><b class="t">План действий: потенциал около {{ plan.total_effect_rub | mln }} в год</b>
     Это оценка по главным действиям каждой группы, а не гарантия. Подробности – на странице «План действий».</div>{% endif %}
-  {% for h in headlines %}<div class="box {{ 'warn' if cash_v.available and cash_v.prob['6'] >= 0.05 else '' }}">{{ h }}</div>{% endfor %}
-  {% if macro %}<p class="note">Макроситуация: ключевая ставка {{ macro.key_rate | string | replace(".", ",") if macro.key_rate is not none else "н/д" }}%{% for k, v in macro.fx.items() %}, {{ k }} {{ "%.2f" | format(v) | replace(".", ",") }} ₽{% endfor %}{% if macro.brent %}, Brent {{ "%.1f" | format(macro.brent) | replace(".", ",") }} $.{% endif %}</p>{% endif %}
+  {% for h in headlines %}<div class="box {{ 'warn' if cash_v.available and (cash_v.prob.get('6') or 0) >= 0.05 else '' }}">{{ h }}</div>{% endfor %}
+  {% if macro %}<p class="note">Макроситуация: ключевая ставка {{ macro.key_rate | string | replace(".", ",") if macro.key_rate is not none else "н/д" }}%{% for k, v in macro.fx.items() %}, {{ k }} {{ "%.2f" | format(v or 0) | replace(".", ",") }} ₽{% endfor %}{% if macro.brent %}, Brent {{ "%.1f" | format(macro.brent) | replace(".", ",") }} $.{% endif %}</p>{% endif %}
 </section>
 
 {# ------------------------------------------------------------ 2. Прогноз выручки #}
@@ -103,7 +103,7 @@
   <p class="note">Метод: {{ rev.method }}. {{ rev.honesty or "" }}</p>
   {% for n in rev.notes %}<p class="note">{{ n }}</p>{% endfor %}
   {% else %}
-  <div class="empty">{{ forecast.reason or "Прогноз пока не построен: загрузите продажи за 3 и более месяцев." }}</div>
+  <div class="empty">{{ rev.reason or forecast.reason or "Прогноз пока не построен: загрузите продажи за 3 и более месяцев." }}</div>
   {% endif %}
 </section>
 
@@ -116,7 +116,7 @@
   <p class="lead">Мы 2 000 раз проиграли возможное развитие выручки и затрат ({{ cash_v.paths or "2000" }} сценариев) и посмотрели, когда на счёте может не хватить денег.</p>
   <table style="width:auto">
     <tr><th>Горизонт</th><th class="n">Вероятность разрыва</th></tr>
-    {% for h in ["3", "6", "12"] %}<tr><td>{{ h }} мес.</td><td class="n"><b>{{ cash_v.prob[h] | pct(1) }}</b></td></tr>{% endfor %}
+    {% for h in ["3", "6", "12"] %}<tr><td>{{ h }} мес.</td><td class="n"><b>{{ cash_v.prob.get(h) | pct(1) }}</b></td></tr>{% endfor %}
   </table>
   <p>Остаток на {{ cash_v.start_at | ml(false) if cash_v.start_at else "начало" }}: {{ cash_v.start | rub }}. При неудачном развитии (P10) минимум на счёте – {{ cash_v.worst | rub }}{% if cash_v.first_neg %}, деньги закончатся в {{ cash_v.first_neg | ml(false) }}{% endif %}.</p>
   <div class="legend"><span class="f"></span>P50<span class="b"></span>интервал P10–P90 остатка на счёте; красная линия – ноль</div>
@@ -147,9 +147,9 @@
   <h3>Индексы ниши в городе {{ niche.city_name }}</h3>
   <table>
     <tr><th>Индекс</th><th class="n">Значение</th><th>Как посчитан</th></tr>
-    {% for i in niche.indices %}<tr><td>{{ i.name }}</td><td class="n"><b>{{ "%.0f" | format(i.value) }}</b> / 100</td><td>{{ i.explanation }}</td></tr>{% endfor %}
+    {% for i in niche.indices %}<tr><td>{{ i.name }}</td><td class="n"><b>{{ "%.0f" | format(i.value or 0) }}</b> / 100</td><td>{{ i.explanation }}</td></tr>{% endfor %}
   </table>
-  {% if niche.competition %}<p class="note">Конкуренция: {{ niche.competition.count }} МСП в реестре, {{ "%.1f" | format(niche.competition.per_10k) | replace(".", ",") }} на 10 тыс. жителей региона (снимок {{ niche.competition.snapshot }}).</p>{% endif %}
+  {% if niche.competition %}<p class="note">Конкуренция: {{ niche.competition.count }} МСП в реестре, {{ "%.1f" | format(niche.competition.per_10k or 0) | replace(".", ",") }} на 10 тыс. жителей региона (снимок {{ niche.competition.snapshot }}).</p>{% endif %}
   {% if niche.adjacent %}
   <h3>Смежные ниши: чем занять провалы</h3>
   <table>
@@ -209,8 +209,8 @@
   <h2>Важные события и что они значат для вас</h2>
   {% if events %}
   {% for e in events %}<div class="box"><b class="t">{{ e.title }}</b>
-    <span class="tag">{{ e.kind_name }}</span><span class="note">{{ e.published_at[:10] }} · {{ e.source }}</span>
-    <div style="margin-top:3pt">{{ e.impact.text }}{% if e.impact.amount_rub %} Оценка: около {{ e.impact.amount_rub | rub }}.{% endif %}</div>
+    <span class="tag">{{ e.kind_name }}</span><span class="note">{{ (e.published_at or "")[:10] }} · {{ e.source }}</span>
+    <div style="margin-top:3pt">{{ e.impact.text if e.impact else "" }}{% if e.impact and e.impact.amount_rub %} Оценка: около {{ e.impact.amount_rub | rub }}.{% endif %}</div>
     <div class="note">{{ e.url }}</div></div>{% endfor %}
   {% else %}<div class="empty">За последний месяц значимых для вашего бизнеса событий не найдено.</div>{% endif %}
 </section>

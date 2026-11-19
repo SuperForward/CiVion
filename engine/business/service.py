@@ -288,7 +288,7 @@ def get_cashflow(db: Session, biz: Business, seed: int | None = None) -> dict:
 
 # ---------------------------------------------------------------- «Пульс»
 
-_pulse_cache: dict[int, tuple[float, dict]] = {}
+_pulse_cache: dict[tuple, tuple[float, dict]] = {}
 PULSE_TTL = 10.0
 
 
@@ -299,13 +299,14 @@ def clear_pulse_cache() -> None:
 
 def get_pulse(db: Session, biz: Business) -> dict:
     """Сводка «Пульса»; расчёт тяжёлый (чувствительность, Монте-Карло), поэтому результат живёт 10 секунд на бизнес."""
-    hit = _pulse_cache.get(biz.id)
+    key = (str(db.get_bind().url), biz.id)          # разные базы (тесты, несколько окружений) не смешиваются
+    hit = _pulse_cache.get(key)
     if hit and time.monotonic() - hit[0] < PULSE_TTL:
         return hit[1]
     out = _compute_pulse(db, biz)
     if len(_pulse_cache) > 500:
         _pulse_cache.clear()
-    _pulse_cache[biz.id] = (time.monotonic(), out)
+    _pulse_cache[key] = (time.monotonic(), out)
     return out
 
 

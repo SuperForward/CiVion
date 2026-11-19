@@ -60,6 +60,31 @@ PDF-отчёты печатает установленный Edge, Chrome или
 `python -m worker notify` (разовая рассылка), `python -m worker report <id бизнеса>` (PDF за текущий месяц).
 Нагрузочный тест: `scripts/loadtest` (locust). Проверки зависимостей: `pip-audit`, `npm audit --omit=dev`.
 
+## Автотесты интерфейса (Playwright)
+
+Нужны установленный Edge или Chrome (`E2E_CHANNEL`, по умолчанию msedge), собранный и запущенный сайт и API. Порядок:
+
+```bash
+# 1. API с отдельной тестовой базой; лимиты входа подняты, очередь задач разбирается внутри API
+export DATABASE_URL=sqlite:///data/e2e.sqlite CIVION_INLINE_JOBS=1 CIVION_AUTH_RATE_IP=500 CIVION_AUTH_RATE_EMAIL=500
+.venv/Scripts/alembic upgrade head
+.venv/Scripts/python -m scripts.e2e_seed          # тестовые пользователи, алерты, демо-бизнес; можно запускать перед каждым прогоном
+.venv/Scripts/python -m api --port 8010 &
+# 2. сайт (API_ORIGIN фиксируется при сборке)
+cd web && API_ORIGIN=http://127.0.0.1:8010 npm run build && npx next start -p 3011 &
+# 3. тесты
+E2E_BASE_URL=http://127.0.0.1:3011 npm run e2e
+```
+
+`scripts/e2e_seed.py` идемпотентен и создаёт: администратора `e2e-admin@example.com`, пользователя `e2e-notify@example.com` с бизнесом и
+четырьмя непрочитанными алертами (при каждом запуске они снова становятся непрочитанными, настройки и отчёты пользователя сбрасываются) и демо-бизнес.
+Пароль – `E2E_PASSWORD` (по умолчанию `e2e-password-123`, это тестовое значение; спецификации используют его же). При `CIVION_ENV=prod` скрипт отказывается работать.
+Переменные: `E2E_BASE_URL` (адрес сайта, по умолчанию http://127.0.0.1:3010), `E2E_CHANNEL`, `CIVION_AUTH_RATE_IP` / `CIVION_AUTH_RATE_EMAIL`
+(иначе ограничитель попыток входа остановит регистрации в тестах), при необходимости `CIVION_BUSINESS_DB`, `CIVION_EVENTS_DB`, `CIVION_UPLOADS_DIR`,
+`CIVION_REPORTS_DIR`, `CIVION_DEV_KEY_FILE` – чтобы не трогать рабочие данные. Образцы файлов для загрузки сценарии читают из `../tests/fixtures`
+относительно `web/` (то есть из `tests/fixtures` в корне; при сборке сайта в другой папке эта структура должна сохраняться).
+Сценарий отчётов печатает PDF установленным браузером, поэтому он идёт около минуты.
+
 ## Структура
 
 | папка | что внутри |

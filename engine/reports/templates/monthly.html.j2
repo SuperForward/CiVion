@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>CiVion: отчёт за {{ period_title }} – {{ business.name }}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; @bottom-left { content: "CiVion · {{ business.name }} · {{ period_title }}"; font: 8.5pt "Segoe UI", Arial, sans-serif; color: #6a7488; }
+          @bottom-right { content: "Стр. " counter(page); font: 8.5pt "Segoe UI", Arial, sans-serif; color: #6a7488; } }
+  :root { --ink:#1b2233; --muted:#6a7488; --line:#e3e7ee; --accent:#2f6fb0; --soft:#f3f6fa; --loss:#c0463a; --gain:#2b8a57; --warn:#b7791f; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body { font: 10pt/1.45 "Segoe UI", "Onest", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-size: 24pt; letter-spacing: -0.02em; margin: 0 0 4pt; font-weight: 600; }
+  h2 { font-size: 15pt; margin: 0 0 8pt; letter-spacing: -0.01em; font-weight: 600; }
+  h3 { font-size: 11pt; margin: 12pt 0 5pt; font-weight: 600; }
+  p { margin: 0 0 6pt; }
+  .page { break-before: page; }
+  .page:first-of-type { break-before: auto; }
+  .logo { display:inline-flex; align-items:center; gap:6pt; font-weight:700; font-size: 12pt; letter-spacing:-0.01em; }
+  .logo i { width: 11pt; height: 11pt; border-radius: 50%; background: linear-gradient(135deg, #a9d3ef, #2f6fb0); display:inline-block; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 8pt; color: var(--muted); margin-bottom: 3pt; }
+  .lead { color: #343b4a; font-size: 11pt; margin-bottom: 10pt; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8pt; margin: 10pt 0; }
+  .tile { border: 1px solid var(--line); border-radius: 8pt; padding: 9pt 11pt; background: var(--soft); break-inside: avoid; }
+  .tile .k { font-size: 8.5pt; color: var(--muted); }
+  .tile .v { font-size: 17pt; font-weight: 600; letter-spacing: -0.02em; margin: 2pt 0; }
+  .tile .h { font-size: 8.5pt; color: #4a5367; }
+  .v.neg { color: var(--loss); } .v.pos { color: var(--gain); }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 4pt 0 8pt; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid var(--line); padding: 4pt 5pt; }
+  td { padding: 4pt 5pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr { break-inside: avoid; }
+  .note { font-size: 8.5pt; color: var(--muted); }
+  .box { border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--soft); border-radius: 6pt; padding: 7pt 10pt; margin: 6pt 0; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); } .box.loss { border-left-color: var(--loss); } .box.gain { border-left-color: var(--gain); }
+  .box b.t { display:block; margin-bottom: 2pt; }
+  .legend { font-size: 8.5pt; color: var(--muted); margin: 0 0 6pt; }
+  .legend span { display:inline-block; width: 16pt; height: 0; border-top: 2px solid var(--ink); vertical-align: middle; margin: 0 3pt 0 8pt; }
+  .legend span.f { border-top: 2px dashed var(--accent); } .legend span.b { height: 7pt; border: 0; background: #2f6fb02e; }
+  .tag { display:inline-block; font-size: 7.5pt; padding: 1pt 5pt; border-radius: 8pt; background: #e6eef8; color: #24558a; margin-right: 3pt; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .empty { border: 1px dashed var(--line); border-radius: 6pt; padding: 12pt; color: var(--muted); }
+  ul { margin: 2pt 0 6pt 14pt; padding: 0; } li { margin-bottom: 2pt; }
+  .head { display:flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 5pt; margin-bottom: 10pt; }
+  .head .r { font-size: 8.5pt; color: var(--muted); }
+  .cover { padding-top: 18pt; }
+  .cover h1 { font-size: 28pt; margin-top: 18pt; }
+  .meta td { border: 0; padding: 2pt 8pt 2pt 0; } .meta td:first-child { color: var(--muted); width: 95pt; }
+</style>
+</head>
+<body>
+
+{# ------------------------------------------------------------ 1. Итоги #}
+<section class="page cover">
+  <div class="logo"><i></i>CiVion</div>
+  <div class="eyebrow" style="margin-top:22pt">Ежемесячный отчёт</div>
+  <h1>{{ business.name }}</h1>
+  <p class="lead">Итоги за {{ period_title }}: прогноз выручки, риски, налоги и что сделать.{% if business.is_demo %} Демонстрационный отчёт: данные синтетические.{% endif %}</p>
+  <table class="meta">
+    <tr><td>Период отчёта</td><td>{{ period_title }}</td></tr>
+    <tr><td>Дата формирования</td><td>{{ generated }}</td></tr>
+    {% if niche and niche.city_name %}<tr><td>Город</td><td>{{ niche.city_name }}</td></tr>{% endif %}
+    {% if business.okved %}<tr><td>ОКВЭД</td><td>{{ business.okved }}{% if niche %} · {{ niche.name }}{% endif %}</td></tr>{% endif %}
+    {% if business.legal_form or business.tax_regime %}<tr><td>Форма и режим</td><td>{{ business.legal_form or "" }} {{ business.tax_regime or "" }}</td></tr>{% endif %}
+    {% if rev.available %}<tr><td>История продаж</td><td>{{ rev.months }} мес., последний полный месяц – {{ forecast.last_month | ml(false) }}</td></tr>{% endif %}
+  </table>
+
+  <h2 style="margin-top:14pt">Главное в рублях</h2>
+  <div class="tiles">
+    <div class="tile"><div class="k">Выручка в {{ rev.next_month.period | ml(false) if rev.available else "ближайшем месяце" }}</div>
+      <div class="v">{{ rev.next_month.p50 | mln if rev.available else "н/д" }}</div>
+      <div class="h">{% if rev.available %}интервал P10–P90: {{ rev.next_month.p10 | mln }} – {{ rev.next_month.p90 | mln }}{% else %}нужны продажи за 3 мес. и больше{% endif %}</div></div>
+    <div class="tile"><div class="k">Выручка за 12 месяцев (сумма медианных прогнозов)</div>
+      <div class="v">{{ rev.sum_p50_12 | mln if rev.available else "н/д" }}</div>
+      <div class="h">{% if rev.available and rev.margin_sum_12 %}валовая маржа около {{ rev.margin_sum_12 | mln }}{% else %}по прогнозу P50{% endif %}</div></div>
+    <div class="tile"><div class="k">Вероятность кассового разрыва за 6 месяцев</div>
+      <div class="v {{ 'neg' if cash_v.available and cash_v.prob['6'] >= 0.15 else '' }}">{{ (cash_v.prob['6'] | pct) if cash_v.available else "н/д" }}</div>
+      <div class="h">{% if cash_v.available %}{% if cash_v.shortfall %}при неудачном развитии не хватит до {{ cash_v.shortfall | mln }}{% else %}запас денег достаточный{% endif %}{% else %}нужны остаток на счёте и продажи{% endif %}</div></div>
+    <div class="tile"><div class="k">Налоги: возможная экономия в год</div>
+      <div class="v {{ 'pos' if tax_v.rec and tax_v.rec.saving_vs_current else '' }}">{{ (tax_v.rec.saving_vs_current | mln) if tax_v.available and tax_v.rec and tax_v.rec.saving_vs_current else ("0 ₽" if tax_v.available else "н/д") }}</div>
+      <div class="h">{% if tax_v.available and tax_v.rec %}{{ tax_v.rec.legal_form }} {{ tax_v.rec.regime }} против текущего режима{% else %}проверьте налоговый раздел{% endif %}</div></div>
+  </div>
+  {% if plan.total_effect_rub %}<div class="box gain"><b class="t">План действий: потенциал около {{ plan.total_effect_rub | mln }} в год</b>
+    Это оценка по главным действиям каждой группы, а не гарантия. Подробности – на странице «План действий».</div>{% endif %}
+  {% for h in headlines %}<div class="box {{ 'warn' if cash_v.available and cash_v.prob['6'] >= 0.05 else '' }}">{{ h }}</div>{% endfor %}
+  {% if macro %}<p class="note">Макроситуация: ключевая ставка {{ macro.key_rate | string | replace(".", ",") if macro.key_rate is not none else "н/д" }}%{% for k, v in macro.fx.items() %}, {{ k }} {{ "%.2f" | format(v) | replace(".", ",") }} ₽{% endfor %}{% if macro.brent %}, Brent {{ "%.1f" | format(macro.brent) | replace(".", ",") }} $.{% endif %}</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------ 2. Прогноз выручки #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">Прогноз</div>
+  <h2>Прогноз выручки с интервалом</h2>
+  {% if rev.available %}
+  <p class="lead">Ожидаем в ближайшие 12 месяцев около {{ rev.sum_p50_12 | mln }}. Самый сильный месяц – {{ rev.peak.period | ml(false) }} ({{ rev.peak.p50 | mln }}), самый слабый – {{ rev.low.period | ml(false) }} ({{ rev.low.p50 | mln }}).</p>
+  <div class="legend"><span></span>факт<span class="f"></span>прогноз P50<span class="b"></span>интервал P10–P90 (с вероятностью около 80% факт попадёт внутрь)</div>
+  {{ rev.chart }}
+  <table>
+    <tr><th>Месяц</th><th class="n">P10 (осторожно)</th><th class="n">P50 (ожидаемо)</th><th class="n">P90 (оптимистично)</th></tr>
+    {% for p in rev.points %}<tr><td>{{ p.period | ml(false) }}</td><td class="n">{{ p.p10 | rub }}</td><td class="n"><b>{{ p.p50 | rub }}</b></td><td class="n">{{ p.p90 | rub }}</td></tr>{% endfor %}
+  </table>
+  <p class="note">Метод: {{ rev.method }}. {{ rev.honesty or "" }}</p>
+  {% for n in rev.notes %}<p class="note">{{ n }}</p>{% endfor %}
+  {% else %}
+  <div class="empty">{{ forecast.reason or "Прогноз пока не построен: загрузите продажи за 3 и более месяцев." }}</div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------ 3. Риски и денежный поток #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">Риски</div>
+  <h2>Риски и кассовый разрыв</h2>
+  {% if cash_v.available %}
+  <p class="lead">Мы 2 000 раз проиграли возможное развитие выручки и затрат ({{ cash_v.paths or "2000" }} сценариев) и посмотрели, когда на счёте может не хватить денег.</p>
+  <table style="width:auto">
+    <tr><th>Горизонт</th><th class="n">Вероятность разрыва</th></tr>
+    {% for h in ["3", "6", "12"] %}<tr><td>{{ h }} мес.</td><td class="n"><b>{{ cash_v.prob[h] | pct(1) }}</b></td></tr>{% endfor %}
+  </table>
+  <p>Остаток на {{ cash_v.start_at | ml(false) if cash_v.start_at else "начало" }}: {{ cash_v.start | rub }}. При неудачном развитии (P10) минимум на счёте – {{ cash_v.worst | rub }}{% if cash_v.first_neg %}, деньги закончатся в {{ cash_v.first_neg | ml(false) }}{% endif %}.</p>
+  <div class="legend"><span class="f"></span>P50<span class="b"></span>интервал P10–P90 остатка на счёте; красная линия – ноль</div>
+  {{ cash_v.chart }}
+  {% else %}
+  <div class="empty">{{ cash_v.reason }}</div>
+  {% endif %}
+  <h3>Что сильнее всего влияет на маржу (12 месяцев, в рублях)</h3>
+  {% if factors %}
+  <table>
+    <tr><th>Фактор</th><th class="n">Низкий сценарий</th><th class="n">Базовый</th><th class="n">Высокий</th></tr>
+    {% for f in factors %}<tr><td>{{ f.name }}</td><td class="n">{{ f.effects['низкий'] | rub }}</td><td class="n">{{ f.effects['базовый'] | rub }}</td><td class="n">{{ f.effects['высокий'] | rub }}</td></tr>{% endfor %}
+  </table>
+  {% for f in factors[:2] %}{% if f.headline %}<div class="box warn">{{ f.headline }}</div>{% endif %}{% endfor %}
+  {% else %}<div class="empty">Влияние факторов не рассчитано: нужны продажи за 3 и более месяцев.</div>{% endif %}
+</section>
+
+{# ------------------------------------------------------------ 4. Ниша и сезон #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">Ниша и сезон</div>
+  <h2>Ниша и сезонность{% if niche %}: {{ niche.label or niche.name }}{% endif %}</h2>
+  {% if niche_v.available %}
+  {% if niche_v.chart %}
+  <p class="lead">Сезонные коэффициенты: 1,0 – обычный месяц. Пики: {{ niche_v.peaks or "нет выраженных" }}; провалы: {{ niche_v.troughs or "нет выраженных" }}. Источник: {{ niche.seasonality.source or "—" }}.</p>
+  {{ niche_v.chart }}
+  {% endif %}
+  <h3>Индексы ниши в городе {{ niche.city_name }}</h3>
+  <table>
+    <tr><th>Индекс</th><th class="n">Значение</th><th>Как посчитан</th></tr>
+    {% for i in niche.indices %}<tr><td>{{ i.name }}</td><td class="n"><b>{{ "%.0f" | format(i.value) }}</b> / 100</td><td>{{ i.explanation }}</td></tr>{% endfor %}
+  </table>
+  {% if niche.competition %}<p class="note">Конкуренция: {{ niche.competition.count }} МСП в реестре, {{ "%.1f" | format(niche.competition.per_10k) | replace(".", ",") }} на 10 тыс. жителей региона (снимок {{ niche.competition.snapshot }}).</p>{% endif %}
+  {% if niche.adjacent %}
+  <h3>Смежные ниши: чем занять провалы</h3>
+  <table>
+    <tr><th>Ниша</th><th>Почему подходит</th></tr>
+    {% for a in niche.adjacent[:4] %}<tr><td><b>{{ a.name }}</b><br><span class="note">{{ a.okved }}</span></td><td>{{ a.reason }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  {% else %}
+  <div class="empty">Данные ниши ещё не рассчитаны или в анкете не указан ОКВЭД и город. Заполните анкету бизнеса в приложении.</div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------ 5. Налоги #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">Налоги</div>
+  <h2>Налоговый режим и пороги{% if tax_v.year %}, {{ tax_v.year }} год{% endif %}</h2>
+  {% if tax_v.available %}
+  <p class="lead">Сравнение суммарной налоговой нагрузки (налог, взносы, НДС) при ожидаемом обороте года. Текущий режим: {{ tax_v.current.legal_form or "—" }} {{ tax_v.current.regime or "" }}.</p>
+  <table>
+    <tr><th>Вариант</th><th class="n">Нагрузка в год</th><th>Особенности</th></tr>
+    {% for c in tax_v.comparison %}<tr><td><b>{{ c.legal_form }} {{ c.regime }}</b>{% if tax_v.rec and c.id == tax_v.rec.id %} <span class="tag">выгоднее</span>{% endif %}</td><td class="n">{{ c.total | rub }}</td><td>{{ c.variant or "" }}{% if c.notes %} {{ c.notes[0] }}{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% if tax_v.rec and tax_v.rec.saving_vs_current %}<div class="box gain"><b class="t">Возможная экономия: {{ tax_v.rec.saving_vs_current | rub }} в год</b>Вариант «{{ tax_v.rec.legal_form }} {{ tax_v.rec.regime }}» против текущего. Смена режима и формы имеет условия и сроки – обсудите с бухгалтером.</div>{% endif %}
+  {% if tax_v.thresholds %}<h3>Ближайшие пороги</h3>
+  {% for t in tax_v.thresholds %}<div class="box warn"><b class="t">{{ t.title }}: {{ t.threshold | rub }}</b>{{ t.consequence }} <span class="note">{{ t.norm }}</span></div>{% endfor %}{% endif %}
+  {% if tax_v.calendar %}<h3>Ближайшие платежи и отчётность</h3>
+  <table>{% for e in tax_v.calendar %}<tr><td style="width:70pt">{{ e.date[8:10] }}.{{ e.date[5:7] }}.{{ e.date[:4] }}</td><td>{{ e.title }}</td></tr>{% endfor %}</table>{% endif %}
+  <p class="note">{{ tax_v.disclaimer }}</p>
+  {% else %}
+  <div class="empty">{{ tax_v.reason or "Налоговое сравнение появится, когда будет прогноз выручки: загрузите продажи и заполните форму и режим бизнеса." }}</div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------ 6. План действий #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">План действий</div>
+  <h2>Что сделать в ближайшее время</h2>
+  {% if plan["items"] %}
+  {% if plan.total_effect_rub %}<p class="lead">Потенциальный эффект главных действий – около {{ plan.total_effect_rub | mln }} в год (оценка, а не гарантия).</p>{% endif %}
+  <table>
+    <tr><th style="width:60%">Действие</th><th>Срок</th><th class="n">Эффект, ₽ в год</th></tr>
+    {% for a in plan["items"] %}<tr><td><b>{{ a.title }}</b><br><span class="tag">{{ a.category }}</span><span class="tag">{{ a.urgency }}</span></td>
+      <td>{{ (a.due[8:10] ~ "." ~ a.due[5:7] ~ "." ~ a.due[:4]) if a.due else "—" }}</td>
+      <td class="n">{% if a.effect_low is not none and a.effect_high is not none %}{{ a.effect_low | rub }} – {{ a.effect_high | rub }}{% elif a.effect_rub is not none %}{{ a.effect_rub | rub }}{% else %}качественный{% endif %}</td></tr>{% endfor %}
+  </table>
+  {% for a in plan["items"][:3] %}<div class="box"><b class="t">{{ a.title }}</b>{{ a.text }}</div>{% endfor %}
+  <p class="note">{{ plan.total_note or "" }}</p>
+  {% else %}<div class="empty">Открытых действий пока нет. План появится, когда будут готовы прогноз, налоги и события.</div>{% endif %}
+</section>
+
+{# ------------------------------------------------------------ 7. События #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">События</div>
+  <h2>Важные события и что они значат для вас</h2>
+  {% if events %}
+  {% for e in events %}<div class="box"><b class="t">{{ e.title }}</b>
+    <span class="tag">{{ e.kind_name }}</span><span class="note">{{ e.published_at[:10] }} · {{ e.source }}</span>
+    <div style="margin-top:3pt">{{ e.impact.text }}{% if e.impact.amount_rub %} Оценка: около {{ e.impact.amount_rub | rub }}.{% endif %}</div>
+    <div class="note">{{ e.url }}</div></div>{% endfor %}
+  {% else %}<div class="empty">За последний месяц значимых для вашего бизнеса событий не найдено.</div>{% endif %}
+</section>
+
+{# ------------------------------------------------------------ 8. Источники, методология, оговорка #}
+<section class="page">
+  <div class="head"><div class="logo"><i></i>CiVion</div><div class="r">{{ business.name }} · {{ period_title }}</div></div>
+  <div class="eyebrow">Данные и методология</div>
+  <h2>Откуда цифры и как они посчитаны</h2>
+  <div class="cols">
+    <div>
+      <h3>Как считаем</h3>
+      <ul>
+        <li><b>Прогноз выручки:</b> ансамбль простых и проверенных моделей (сезонный прогноз с трендом, ETS, Theta) по вашей истории; сезонность из поисковых запросов и календарных событий.</li>
+        <li><b>Интервал P10–P90:</b> строится по ошибкам прогноза на вашей же истории; если данных мало, он шире по правилу.</li>
+        <li><b>Влияние курса, ставки, инфляции:</b> сценарии «низкий / базовый / высокий» из макропрогнозов; это сценарии, а не прогноз.</li>
+        <li><b>Кассовый разрыв:</b> симуляция Монте-Карло по прогнозу выручки и вашей структуре затрат.</li>
+        <li><b>Налоги:</b> правила Налогового кодекса с ссылками на нормы; непроверенные параметры помечаются.</li>
+        <li><b>Рекомендации:</b> каталог правил «условие → действие → эффект в рублях»; эффект – оценка с диапазоном.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Источники данных</h3>
+      {% if sources %}
+      <table>
+        <tr><th>Источник</th><th>Обновлён</th><th>Статус</th></tr>
+        {% for s in sources %}<tr><td>{{ s.source }}</td><td>{{ s.last_success }}</td><td>{{ s.status }}</td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="note">Сведения об источниках недоступны.</p>{% endif %}
+      <p class="note">Данные вашего бизнеса – из загруженных вами файлов. Данные СберИндекса используются по лицензии CC BY-SA.</p>
+    </div>
+  </div>
+  <div class="box loss" style="margin-top:14pt"><b class="t">Важно</b>{{ disclaimer }}</div>
+  <p class="note" style="margin-top:10pt">Сформировано CiVion {{ generated }}. Вопросы по расчётам – раздел «Помощь» в приложении.</p>
+</section>
+</body>
+</html>

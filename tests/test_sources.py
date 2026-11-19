@@ -450,8 +450,9 @@ def test_no_secrets_in_env_example():
         if line.startswith("TELEGRAM_"):
             k, v = line.split("=", 1)
             vals[k] = v.strip()
-    assert set(vals) == {"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_SESSION"}
+    assert set(vals) == {"TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_SESSION", "TELEGRAM_BOT_TOKEN", "TELEGRAM_BOT_USERNAME"}
     assert vals["TELEGRAM_API_ID"] == "" and vals["TELEGRAM_API_HASH"] == "" and vals["TELEGRAM_SESSION"].startswith("data/secrets")
+    assert vals["TELEGRAM_BOT_TOKEN"] == "" and vals["TELEGRAM_BOT_USERNAME"] == ""      # токен бота – только в локальном .env
 
 
 def test_fixtures_are_small():

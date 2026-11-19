@@ -14,6 +14,11 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3010",
     channel: process.env.E2E_CHANNEL ?? "msedge",
     trace: "retain-on-failure",
+    // тур по приложению при первом входе отключён для старых сценариев (его проверяет tour.spec.ts)
+    storageState: {
+      cookies: [],
+      origins: [{ origin: new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3010").origin, localStorage: [{ name: "civion-tour-skip", value: "1" }] }],
+    },
     locale: "ru-RU",
     colorScheme: "dark",
     launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] },

@@ -38,6 +38,7 @@ SUM_TOL = 0.005
 def csrf_unsafe(request: Request) -> None:
     if request.method not in SAFE:
         require_csrf(request)
+        service.clear_pulse_cache()          # данные меняются – «Пульс» пересчитается заново
 
 
 router = APIRouter(prefix="/api", tags=["бизнес"], dependencies=[Depends(csrf_unsafe)])

@@ -96,6 +96,11 @@ def run_job(db: Session, job: Job, now: datetime | None = None) -> bool:
         db.commit()
         job.status, job.finished_at, job.error = "done", _now(), None
         db.commit()
+        try:
+            from engine.business import service
+            service.clear_pulse_cache()        # задача изменила данные бизнеса (в том же процессе)
+        except Exception:      # noqa: BLE001
+            pass
         return True
     except Exception as e:      # noqa: BLE001  любая ошибка обработчика не должна убивать воркер
         db.rollback()
@@ -156,6 +161,10 @@ def enqueue_nightly(db: Session, now: datetime | None = None) -> int:
     for bid in db.scalars(select(Business.id)):
         if bid not in recent_adv:                      # рекомендации пересчитываются каждую ночь (сроки и сезон сдвигаются сами)
             enqueue(db, "advice_recompute", {"business_id": bid, "nightly": True}, dedupe=True)
+    from engine.reports import service as reports_service
+    reports_service.enqueue_monthly(db, now.date())          # ежемесячный PDF-отчёт: в первые дни месяца
+    if db.scalar(select(Job.id).where(Job.kind == "admin_source_alert", Job.run_after > now - timedelta(hours=6)).limit(1)) is None:
+        enqueue(db, "admin_source_alert", {}, dedupe=True)    # сообщение админу о сбоях источников (если настроен Telegram)
     if db.scalar(select(Job.id).where(Job.kind == "tax_law_watch", Job.run_after > now - NIGHTLY_EVERY).limit(1)) is None:
         enqueue(db, "tax_law_watch", {"months": 12}, dedupe=True)
     return n
@@ -163,7 +172,7 @@ def enqueue_nightly(db: Session, now: datetime | None = None) -> int:
 
 def loop(poll: float = 2.0, stop: threading.Event | None = None, nightly: bool = True) -> None:
     stop = stop or threading.Event()
-    last_nightly = 0.0
+    last_nightly = last_notify = 0.0
     import time
     log.info("jobs_loop_start")
     while not stop.is_set():
@@ -175,6 +184,13 @@ def loop(poll: float = 2.0, stop: threading.Event | None = None, nightly: bool =
                 finally:
                     db.close()
                 last_nightly = time.time()
+            if nightly and time.time() - last_notify > 300:
+                db = SessionLocal()
+                try:
+                    enqueue(db, "notify_dispatch", {}, dedupe=True)        # рассылка уведомлений каждые 5 минут
+                finally:
+                    db.close()
+                last_notify = time.time()
             done = run_pending(max_jobs=20)
         except Exception:       # noqa: BLE001
             log.exception("jobs_loop_error")
@@ -190,3 +206,5 @@ def register_handlers() -> None:
     from engine.tax import service as tax_service      # noqa: F401  (tax_recompute, tax_law_watch)
     from engine.events import service as events_service      # noqa: F401  (score_events)
     from engine.advice import engine as advice_engine      # noqa: F401  (advice_recompute)
+    from engine.notify import admin_alert, dispatch      # noqa: F401  (notify_dispatch, admin_source_alert)
+    from engine.reports import service as reports_service      # noqa: F401  (monthly_report)

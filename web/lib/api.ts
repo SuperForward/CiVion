@@ -61,7 +61,7 @@ export const api = {
 
 /* ---------- типы ответов ---------- */
 
-export type User = { id: number; email: string; role: "user" | "admin" | string };
+export type User = { id: number; email: string; role: "user" | "admin" | "guest" | string; tour_done?: boolean };
 
 export const auth = {
   me: (signal?: AbortSignal) => api.get<{ user: User }>("/api/auth/me", signal),

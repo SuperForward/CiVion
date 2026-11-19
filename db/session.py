@@ -34,11 +34,22 @@ def _prepare_sqlite(url: str) -> str:
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
     url = _prepare_sqlite(database_url())
-    engine = create_engine(url, future=True, pool_pre_ping=True)
+    # пул соединений: запросов одновременно до 40 (пул потоков FastAPI), поэтому пул больше стандартного 5 + 10 (иначе под нагрузкой
+    # запросы ждут соединение до 30 с). Меняется переменными CIVION_DB_POOL и CIVION_DB_OVERFLOW.
+    kw: dict = {}
+    if not url.startswith("sqlite:///:memory:"):
+        kw = {"pool_size": int(os.environ.get("CIVION_DB_POOL", 20)), "max_overflow": int(os.environ.get("CIVION_DB_OVERFLOW", 40)),
+              "pool_timeout": 30}
+    engine = create_engine(url, future=True, pool_pre_ping=True, **kw)
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
         def _fk_on(dbapi_conn, _record):      # в SQLite внешние ключи по умолчанию выключены
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
+            dbapi_conn.execute("PRAGMA busy_timeout=15000")     # несколько процессов API пишут в один файл: ждём, а не падаем
+            try:
+                dbapi_conn.execute("PRAGMA journal_mode=WAL")   # читатели не блокируют писателя
+            except Exception:      # noqa: BLE001  (например, сетевой диск)
+                pass
     return engine
 
 

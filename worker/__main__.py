@@ -72,6 +72,11 @@ def main() -> None:
     jb = sub.add_parser("jobs", help="разбирать очередь задач бизнеса (разбор файлов, прогноз бизнеса, ночной пересчёт)")
     jb.add_argument("--once", action="store_true", help="выполнить готовые задачи и выйти")
     jb.add_argument("--poll", type=float, default=2.0, help="пауза между проверками очереди, с")
+    tg = sub.add_parser("telegram", help="Telegram-бот: long-poll, привязка чатов по коду (нужен TELEGRAM_BOT_TOKEN)")
+    tg.add_argument("--once", action="store_true", help="один запрос getUpdates и выход")
+    sub.add_parser("notify", help="разослать уведомления (письма и Telegram) один раз")
+    rp = sub.add_parser("report", help="собрать PDF-отчёт бизнеса за текущий месяц")
+    rp.add_argument("business_id", type=int)
     sub.add_parser("loop", help="работать по расписанию (configs/pipeline.yaml → schedule)")
     sub.add_parser("status", help="состояние шагов и последние запуски")
     sub.add_parser("publish", help="только пересобрать базу для приложения")
@@ -103,6 +108,39 @@ def main() -> None:
             print(f"выполнено задач: {jobs.run_pending()}")
         else:
             jobs.loop(poll=a.poll)
+    elif a.cmd == "telegram":
+        from db.session import SessionLocal
+        from engine.notify import telegram as tgm
+        if not tgm.enabled():
+            raise SystemExit("Telegram-бот выключен: не задан TELEGRAM_BOT_TOKEN.")
+        if a.once:
+            db = SessionLocal()
+            try:
+                print(tgm.poll_once(db, timeout=0))
+            finally:
+                db.close()
+        else:
+            tgm.loop()
+    elif a.cmd == "notify":
+        from db.session import SessionLocal
+        from engine.notify import dispatch
+        db = SessionLocal()
+        try:
+            print(dispatch.run(db))
+        finally:
+            db.close()
+    elif a.cmd == "report":
+        from datetime import date
+
+        from db.session import SessionLocal
+        from engine.reports import service as rs
+        db = SessionLocal()
+        try:
+            rep = rs.enqueue(db, a.business_id, date.today())
+            rep = rs.generate(db, rep.id)
+            print(f"отчёт #{rep.id}: {rep.pages} стр., {rep.size_bytes} байт, {rs.report_path(rep.business_id, rep.filename)}")
+        finally:
+            db.close()
     elif a.cmd == "loop":
         runner.loop()
     elif a.cmd == "status":

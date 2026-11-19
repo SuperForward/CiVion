@@ -5,8 +5,10 @@ CiVion – веб-приложение, которое прогнозирует 
 показывает готовые результаты с интервалами, источниками и датами обновления.
 
 Общая идея и метрики – [PLAN.md](PLAN.md), порядок работ – [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
-Готовы этап 1 (фундамент: движок, воркер, API, операционная база, логи, CI) и этап 2 (платформа данных: коннекторы
-источников, единое хранилище рядов, проверки качества и свежесть, см. [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)).
+Готовы этапы 1–10: фундамент, платформа данных ([docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)), макропрогнозы, веб, профиль бизнеса,
+ниши, налоги, события, план действий, отчёты, уведомления, админка, помощь и безопасность. Что менялось – [CHANGELOG.md](CHANGELOG.md),
+инструкция для пользователей – [docs/USER_GUIDE.md](docs/USER_GUIDE.md), эксплуатация – [docs/RUNBOOK.md](docs/RUNBOOK.md),
+безопасность – [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Быстрый старт (Windows, Git Bash или PowerShell)
 
@@ -39,6 +41,24 @@ npm run lint && npm run e2e                        # линтер; Playwright (�
 затем `python -m worker models`.
 
 Без `.env` используется SQLite в `data/civion.sqlite`. Всё вместе с PostgreSQL: `cp .env.example .env`, задайте пароль, затем `docker compose up --build`.
+
+## Развёртывание
+
+Коротко (подробно – [docs/RUNBOOK.md](docs/RUNBOOK.md)): VPS в России с Docker, домен и обратный прокси с TLS.
+
+```bash
+cp .env.example .env     # задайте POSTGRES_PASSWORD, SECRET_KEY, UPLOAD_KEY, CIVION_ENV=prod, CIVION_PUBLIC_URL, SMTP_*
+chown -R 1000:1000 data uploads reports logs      # контейнеры работают не от root
+docker compose up -d --build                      # postgres, api (миграции при старте), worker, jobs, web
+docker compose --profile telegram up -d           # бот уведомлений (нужен TELEGRAM_BOT_TOKEN)
+scripts/backup.sh                                 # резервная копия (cron раз в сутки); Windows – scriptsackup.ps1
+```
+
+Без `.env` всё работает локально на SQLite; письма при пустом `SMTP_HOST` пишутся файлами в `logs/outbox/`.
+PDF-отчёты печатает установленный Edge, Chrome или Chromium (в Docker-образе – chromium; путь можно задать в `CIVION_BROWSER`).
+Дополнительные процессы воркера: `python -m worker jobs` (очередь: файлы, прогнозы, отчёты, рассылка), `python -m worker telegram` (бот),
+`python -m worker notify` (разовая рассылка), `python -m worker report <id бизнеса>` (PDF за текущий месяц).
+Нагрузочный тест: `scripts/loadtest` (locust). Проверки зависимостей: `pip-audit`, `npm audit --omit=dev`.
 
 ## Структура
 

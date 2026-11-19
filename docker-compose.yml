@@ -1,9 +1,25 @@
-# Запуск: cp .env.example .env && docker compose up --build
-#   postgres – операционная база (пользователи, бизнесы, задачи)
-#   web      – Next.js (лендинг и приложение): http://localhost:3000
-#   api      – FastAPI: http://localhost:8000 (документация – /docs, проверка – /health)
-#   worker   – пересчёт по расписанию (configs/pipeline.yaml → schedule)
-# Данные, отчёты и логи лежат в папках проекта (тома) и переживают перезапуск.
+# Запуск: cp .env.example .env && docker compose up -d --build   (подробно – docs/RUNBOOK.md)
+#   postgres – операционная база (пользователи, бизнесы, задачи, уведомления)
+#   api      – FastAPI: 127.0.0.1:8000 (документация – /docs, проверка – /health); наружу не публикуется
+#   worker   – данные и модели по расписанию (configs/pipeline.yaml → schedule)
+#   jobs     – очередь задач: разбор файлов, прогнозы, PDF-отчёты, рассылка уведомлений
+#   telegram – бот: привязка чатов (включается профилем: docker compose --profile telegram up -d)
+#   web      – Next.js (лендинг и приложение): 127.0.0.1:3000; публичный адрес – через обратный прокси (TLS)
+# Данные, загрузки (зашифрованы), отчёты и логи – в папках проекта (тома) и переживают перезапуск.
+# Контейнеры работают от непривилегированного пользователя (uid 1000): chown -R 1000:1000 data uploads reports logs
+x-app: &app
+  build: .
+  env_file: .env
+  user: "1000:1000"
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  volumes: [./data:/app/data, ./uploads:/app/uploads, ./reports:/app/reports, ./logs:/app/logs]
+  depends_on:
+    postgres: {condition: service_healthy}
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "5"}
+
 services:
   postgres:
     image: postgres:16
@@ -14,38 +30,65 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-civion}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
 
   api:
-    build: .
-    command: ["sh", "-c", "alembic upgrade head && python -m api --host 0.0.0.0 --port 8000"]
-    env_file: .env
+    <<: *app
+    command: ["sh", "-c", "alembic upgrade head && python -m api --host 0.0.0.0 --port 8000 --workers ${CIVION_API_WORKERS:-2}"]
     ports: ["127.0.0.1:8000:8000"]      # наружу не публикуется; публичный адрес – через обратный прокси
-    volumes: [./data:/app/data, ./reports:/app/reports, ./logs:/app/logs]
-    depends_on:
-      postgres: {condition: service_healthy}
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
 
   worker:
-    build: .
+    <<: *app
     command: ["python", "-m", "worker", "loop"]
-    env_file: .env
-    volumes: [./data:/app/data, ./reports:/app/reports, ./logs:/app/logs]
     depends_on:
       postgres: {condition: service_healthy}
-    restart: unless-stopped
+      api: {condition: service_healthy}      # миграции выполняет api
+
+  jobs:
+    <<: *app
+    command: ["python", "-m", "worker", "jobs"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  telegram:
+    <<: *app
+    command: ["python", "-m", "worker", "telegram"]
+    profiles: ["telegram"]
+    depends_on:
+      api: {condition: service_healthy}
 
   web:
     build:
       context: ./web
       args:
         API_ORIGIN: http://api:8000      # Next.js проксирует /api/* на api; адрес фиксируется при сборке
+    environment:
+      CIVION_ENV: ${CIVION_ENV:-dev}      # prod включает HSTS
     ports: ["127.0.0.1:3000:3000"]       # сайт: http://localhost:3000
-    depends_on: [api]
+    depends_on:
+      api: {condition: service_healthy}
+    user: "node"
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/login"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
 
 volumes:
   pgdata:

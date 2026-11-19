@@ -1,0 +1,22 @@
+CiVion: сводка за {{ period }}
+
+Новых сигналов: {{ n }}.
+{% for it in items %}
+
+{{ loop.index }}. [{{ it.kind }}, {{ it.severity }}] {{ it.title }}
+{% if it.body %}
+{{ it.body }}
+{% endif %}
+{% if it.amount %}
+Оценка эффекта: около {{ it.amount }}.
+{% endif %}
+{% if it.action %}
+{{ it.action }}
+{% endif %}
+Бизнес: {{ it.business }}
+{% endfor %}
+
+Открыть все уведомления: {{ app_url }}/app/notifications
+Изменить частоту и каналы: {{ app_url }}/app/settings
+
+Это автоматическая сводка CiVion, не налоговая и не инвестиционная консультация. Письмо отправлено на {{ email }}.

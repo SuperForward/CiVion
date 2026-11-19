@@ -11,6 +11,8 @@ import { ErrorState, Skeleton } from "@/components/ui/primitives";
 import { Icon } from "./Icon";
 import { BusinessProvider } from "./BusinessProvider";
 import { BusinessSwitcher } from "./BusinessSwitcher";
+import { Bell } from "@/components/stage10/bell";
+import { Tour } from "@/components/stage10/Tour";
 
 const UserCtx = createContext<{ user: User; logout: () => Promise<void> } | null>(null);
 
@@ -86,6 +88,17 @@ function Frame({ user, pathname, logout, children }: { user: User; pathname: str
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const admin = user.role === "admin";
+  const guest = user.role === "guest";
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    let off = false;
+    try {
+      off = localStorage.getItem("civion-tour-skip") === "1"; // для автотестов и тех, кто не хочет тур
+    } catch {
+      /* без хранилища тур покажем */
+    }
+    if (!guest && user.tour_done === false && !off) setTourOpen(true);
+  }, [guest, user.tour_done]);
 
   useEffect(() => {
     try {
@@ -156,10 +169,18 @@ function Frame({ user, pathname, logout, children }: { user: User; pathname: str
 
       <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-[76px]" : "md:pl-[248px]"}`}>
         <TopBar user={user} logout={logout} />
+        {guest && (
+          <div role="status" data-testid="guest-banner" className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-glass px-4 py-2 text-[14px] text-ink2 md:px-8">
+            <span>Вы смотрите демо: данные придуманы, менять ничего нельзя.</span>
+            <Link href="/register" className="underline">Зарегистрироваться и загрузить свои данные</Link>
+          </div>
+        )}
         <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-8 outline-none md:px-8 md:pb-16">
           {children}
         </main>
       </div>
+
+      {tourOpen && <Tour onClose={() => setTourOpen(false)} />}
 
       {/* нижняя навигация (телефон) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Основные разделы">
@@ -227,6 +248,7 @@ function NavLink({ it, active, collapsed }: { it: NavItem; active: boolean; coll
         href={it.href}
         prefetch={false}
         title={collapsed ? it.label : undefined}
+        data-tour={`nav-${it.href}`}
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? it.label : undefined}
         className={`flex h-11 items-center gap-3 rounded-lg text-[15px] transition-colors ${collapsed ? "justify-center" : "px-3"} ${
@@ -291,6 +313,7 @@ function TopBar({ user, logout }: { user: User; logout: () => Promise<void> }) {
       </div>
       <div className="flex items-center gap-1">
         <ThemeToggle />
+        <Bell />
         <div className="relative" ref={ref}>
           <button
             type="button"

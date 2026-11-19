@@ -40,6 +40,8 @@ web/out/
 *.duckdb.wal
 *.sqlite
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 
 # локальные материалы и инструменты
 _research/

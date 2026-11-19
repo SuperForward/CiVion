@@ -1,7 +1,7 @@
-import { SectionPlaceholder } from "@/components/app/SectionPlaceholder";
+import { ReportsPage } from "@/components/stage10/ReportsPage";
 
 export const metadata = { title: "Отчёты" };
 
 export default function Page() {
-  return <SectionPlaceholder id="reports" />;
+  return <ReportsPage />;
 }

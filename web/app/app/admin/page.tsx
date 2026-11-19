@@ -1,8 +1,8 @@
 "use client";
 
 import { useUser } from "@/components/app/AppShell";
-import { SectionPlaceholder } from "@/components/app/SectionPlaceholder";
 import { AdminTaxReviews } from "@/components/business/AdminTaxReviews";
+import { AdminPanel } from "@/components/stage10/AdminPanel";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export default function AdminPage() {
@@ -16,8 +16,11 @@ export default function AdminPage() {
     );
   return (
     <>
-      <SectionPlaceholder id="admin" />
-      <AdminTaxReviews />
+      <PageHeader eyebrow="Служебное" title="Админка" lead="Источники, запуски, точность моделей, очередь задач, изменения налогового законодательства и пользователи." />
+      <div className="grid gap-5">
+        <AdminPanel />
+        <AdminTaxReviews />
+      </div>
     </>
   );
 }

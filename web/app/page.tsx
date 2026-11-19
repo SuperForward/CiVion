@@ -86,7 +86,7 @@ export default function Landing() {
                   <h2 className="h2">Весь бизнес на одном экране.</h2>
                   <div className="acts">
                     <Button variant="white" href="/register">Начать</Button>
-                    <Button variant="ghost" href="#features" data-go>Смотреть демо</Button>
+                    <Button variant="ghost" href="/demo">Посмотреть демо</Button>
                   </div>
                 </div>
                 <p className="lead">

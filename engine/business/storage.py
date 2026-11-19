@@ -89,3 +89,28 @@ def remove(business_id: int, sha: str, ext: str) -> None:
         p.unlink()
     except FileNotFoundError:
         pass
+
+
+def rotate(old_key: str, new_key: str, root: Path | None = None) -> int:
+    """Перешифровать все загруженные файлы новым ключом (ротация UPLOAD_KEY). Файл заменяется атомарно, только если старым
+    ключом он расшифровался. -> число перешифрованных файлов."""
+    old, new = Fernet(old_key.encode()), Fernet(new_key.encode())
+    n = 0
+    for p in (root or uploads_dir()).rglob("*"):
+        if p.is_file() and p.suffix in ALLOWED_EXT:
+            data = old.decrypt(p.read_bytes())          # InvalidToken – остановка: файл не тронут
+            tmp = p.with_suffix(p.suffix + ".tmp")
+            tmp.write_bytes(new.encrypt(data))
+            os.replace(tmp, p)
+            n += 1
+    return n
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="Ротация ключа шифрования загрузок: python -m engine.business.storage rotate --old KEY --new KEY")
+    ap.add_argument("cmd", choices=["rotate"])
+    ap.add_argument("--old", required=True)
+    ap.add_argument("--new", required=True)
+    a = ap.parse_args()
+    print(f"перешифровано файлов: {rotate(a.old, a.new)}")

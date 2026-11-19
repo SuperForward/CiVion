@@ -24,11 +24,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from engine import app_service as svc
 import structlog
 
+from api.account import router as account_router
+from api.admin import router as admin_router
 from api.advice import router as advice_router
 from api.auth import router as auth_router, router_read as auth_router_read
 from api.businesses import router as business_router
 from api.events import router as events_router
+from api.help import router as help_router
 from api.niches import router as niches_router
+from api.notifications import router as notifications_router
+from api.notifications import unsafe as notifications_unsafe_router
+from api.reports import router as reports_router
 from api.taxes import router as taxes_router
 
 from engine.config import APP_NAME
@@ -39,6 +45,8 @@ WRITE = os.environ.get("CIVION_ALLOW_WRITE") == "1"
 
 @asynccontextmanager
 async def _lifespan(_app):
+    from engine.logs import setup_logging
+    setup_logging("api", console_level=logging.INFO)      # идемпотентно; нужно дочерним процессам при --workers N
     # данные грузятся в фоне при запуске сервера, а не на первом запросе страницы
     threading.Thread(target=svc.warm, name="warm", daemon=True).start()
     stop = threading.Event()
@@ -70,6 +78,12 @@ app.include_router(niches_router)
 app.include_router(taxes_router)
 app.include_router(events_router)
 app.include_router(advice_router)
+app.include_router(account_router)
+app.include_router(admin_router)
+app.include_router(notifications_router)
+app.include_router(notifications_unsafe_router)
+app.include_router(reports_router)
+app.include_router(help_router)
 
 _FRESH = {"at": None, "checked": 0.0}
 
@@ -178,11 +192,22 @@ def results():
 
 # ---------------------------------------------------------------- макропрогнозы (этап 3)
 
+_MACRO_CACHE: dict[tuple, tuple[float, str]] = {}
+MACRO_TTL = 60.0          # макроданные меняются раз в часы: каждое чтение открывало DuckDB (до 170 мс под нагрузкой)
+
+
 def _macro(fn, *args, **kw):
-    """Ответ функции engine.macro.serve как JSON; нет цели или региона – 404 с {"error": …}."""
+    """Ответ функции engine.macro.serve как JSON; нет цели или региона – 404 с {"error": …}. Успешные ответы кэшируются на 60 с."""
     from engine.macro import serve
+    key = (getattr(fn, "__name__", str(fn)), args, tuple(sorted(kw.items())))
+    hit = _MACRO_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < MACRO_TTL:
+        return Response(content=hit[1], media_type="application/json")
     try:
         body = json.dumps(fn(*args, **kw), ensure_ascii=False, allow_nan=False)
+        if len(_MACRO_CACHE) > 300:
+            _MACRO_CACHE.clear()
+        _MACRO_CACHE[key] = (time.monotonic(), body)
     except serve.NotFound as e:
         return JSONResponse({"error": str(e)}, status_code=404)
     except Exception as e:  # noqa: BLE001
@@ -282,6 +307,22 @@ async def not_found(request: Request, exc: StarletteHTTPException):
 
 # ---------------------------------------------------------------- служебное
 
+DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+def _security_headers(request: Request, resp: Response) -> None:
+    """Заголовки безопасности API: ответы – JSON и файлы, встраивать их никуда не нужно. HSTS – только в проде (CIVION_ENV=prod)."""
+    h = resp.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["X-Frame-Options"] = "DENY"
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    if request.url.path not in DOCS_PATHS:
+        h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    if os.environ.get("CIVION_ENV", "dev").lower() == "prod":
+        h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     """request_id (uuid4) – в контекст логов, в заголовок X-Request-ID; метод, путь, статус, время – в лог."""
@@ -294,6 +335,7 @@ async def request_context(request: Request, call_next):
         resp = await call_next(request)
         status = resp.status_code
         resp.headers["X-Request-ID"] = request_id
+        _security_headers(request, resp)
         return resp
     except Exception:
         access_log.exception("request_failed", method=request.method, path=request.url.path)

@@ -33,6 +33,9 @@ COOKIE = "civion_session"
 SESSION_DAYS = 30
 RESET_HOURS = 1
 MIN_PASSWORD = 10
+GUEST_EMAIL = "guest@civion.invalid"
+GUEST_WRITE_OK = {"/api/demo"}             # гость может только открыть демо-бизнес
+GUEST_HOURS = 24
 CSRF_HEADER = "x-requested-with"
 CSRF_VALUE = "civion"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
@@ -142,7 +145,7 @@ def _audit(db: Session, action: str, ip: str, user_id: int | None = None, obj: s
 
 
 def _public(u: User) -> dict:
-    return {"id": u.id, "email": u.email, "role": u.role}
+    return {"id": u.id, "email": u.email, "role": u.role, "tour_done": u.tour_done_at is not None or u.role == "guest"}
 
 
 def _set_cookie(resp: Response, token: str) -> None:
@@ -154,11 +157,11 @@ def _clear_cookie(resp: Response) -> None:
     resp.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=_is_prod())
 
 
-def _open_session(db: Session, user: User, request: Request, resp: Response) -> None:
+def _open_session(db: Session, user: User, request: Request, resp: Response, days: int = SESSION_DAYS) -> None:
     token = secrets.token_urlsafe(32)
     now = _now()
     db.add(UserSession(token_hash=_hash(token), user_id=user.id, created_at=now, last_seen_at=now,
-                       expires_at=now + timedelta(days=SESSION_DAYS), ip=client_ip(request),
+                       expires_at=now + timedelta(days=days), ip=client_ip(request),
                        user_agent=(request.headers.get("user-agent") or "")[:512] or None))
     _set_cookie(resp, token)
 
@@ -177,7 +180,7 @@ def _session_user(db: Session, request: Request, resp: Response | None = None) -
         db.commit()
         return None
     user = db.get(User, s.user_id)
-    if user is None:
+    if user is None or not user.is_active:
         return None
     if now - _aware(s.last_seen_at) > timedelta(hours=1):
         s.last_seen_at = now
@@ -193,7 +196,10 @@ def current_user(request: Request, response: Response, db: Session = Depends(get
     got = _session_user(db, request, response)
     if got is None:
         raise HTTPException(status_code=401, detail="Нужно войти в аккаунт.")
-    return got[0]
+    user = got[0]
+    if user.role == "guest" and request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path not in GUEST_WRITE_OK:
+        raise HTTPException(status_code=403, detail="Демо открыто только для просмотра. Зарегистрируйтесь, чтобы работать со своими данными.")
+    return user
 
 
 # ---------------------------------------------------------------- схемы
@@ -268,6 +274,10 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
         _audit(db, "login_failed", ip, user.id if user else None, email)
         db.commit()
         raise HTTPException(status_code=401, detail="Неверная почта или пароль.")
+    if not user.is_active:
+        _audit(db, "login_blocked", ip, user.id, None)
+        db.commit()
+        raise HTTPException(status_code=403, detail="Аккаунт отключён администратором.")
     limiter.reset(f"login:email:{email}")
     if _hasher.check_needs_rehash(user.password_hash):
         user.password_hash = _hasher.hash(body.password)
@@ -275,6 +285,20 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     _open_session(db, user, request, response)
     db.commit()
     return {"user": _public(user)}
+
+
+@router.post("/demo", summary="Гостевой вход: только просмотр демо-бизнеса, без регистрации")
+def guest_demo(request: Request, response: Response, db: Session = Depends(get_db)):
+    ip = client_ip(request)
+    _check_rate("guest", ip, None)
+    guest = db.scalar(select(User).where(User.email == GUEST_EMAIL))
+    if guest is None:
+        guest = User(email=GUEST_EMAIL, password_hash=_hasher.hash(secrets.token_urlsafe(32)), role="guest")
+        db.add(guest)
+        db.flush()
+    _open_session(db, guest, request, response, days=1)
+    db.commit()
+    return {"user": _public(guest)}
 
 
 @router.post("/logout", summary="Выход: сессия удаляется на сервере")

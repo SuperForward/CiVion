@@ -99,7 +99,31 @@ def _row(r: dict) -> dict:
     return r
 
 
+_ev_cache: dict[tuple, list[dict]] = {}
+
+
+def _stamp() -> int:
+    """Отметка версии файла: кэш чтения действителен, пока файл не менялся (воркер пишет событие или оценки – отметка меняется)."""
+    try:
+        st = db_path().stat()
+        return st.st_mtime_ns ^ st.st_size
+    except OSError:
+        return 0
+
+
 def read_events(where: str = "", params: list | None = None, order: str = "published_at desc", limit: int | None = None) -> list[dict]:
+    key = ("events", where, tuple(params or []), order, limit, _stamp())
+    hit = _ev_cache.get(key)
+    if hit is not None:
+        return [dict(r) for r in hit]
+    rows = _read_events(where, params, order, limit)
+    if len(_ev_cache) > 64:
+        _ev_cache.clear()
+    _ev_cache[key] = rows
+    return [dict(r) for r in rows]
+
+
+def _read_events(where: str = "", params: list | None = None, order: str = "published_at desc", limit: int | None = None) -> list[dict]:
     try:
         con = connect(read_only=True)
     except FileNotFoundError:
@@ -140,6 +164,18 @@ def replace_scores(business_id: int, rows: list[dict]) -> None:
 
 
 def read_scores(business_id: int) -> list[dict]:
+    key = ("scores", business_id, _stamp())
+    hit = _ev_cache.get(key)
+    if hit is not None:
+        return [dict(r) for r in hit]
+    rows = _read_scores(business_id)
+    if len(_ev_cache) > 64:
+        _ev_cache.clear()
+    _ev_cache[key] = rows
+    return [dict(r) for r in rows]
+
+
+def _read_scores(business_id: int) -> list[dict]:
     try:
         con = connect(read_only=True)
     except FileNotFoundError:

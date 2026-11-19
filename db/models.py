@@ -29,6 +29,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="user")    # user / admin
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")   # админ может отключить аккаунт
+    tour_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))        # тур по приложению пройден или закрыт
 
     businesses: Mapped[list[Business]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -117,7 +119,7 @@ class Alert(Base):
     amount_rub: Mapped[Decimal | None] = mapped_column(MONEY)
     action: Mapped[str | None] = mapped_column(Text)
     sources: Mapped[list] = mapped_column(JSON, default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -172,7 +174,7 @@ class AuditLog(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     action: Mapped[str] = mapped_column(String(64))
     object: Mapped[str | None] = mapped_column(String(255))
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     ip: Mapped[str | None] = mapped_column(String(64))
 
 
@@ -221,5 +223,56 @@ class TaxRuleReview(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class NotificationPref(Base):
+    """Настройки уведомлений пользователя: каналы, частота, тихие часы, виды сообщений, привязка Telegram."""
+    __tablename__ = "notification_prefs"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    channels: Mapped[dict] = mapped_column(JSON, default=dict)            # {"in_app": true, "email": false, "telegram": false}
+    frequency: Mapped[str] = mapped_column(String(16), default="daily")   # instant / daily / weekly
+    quiet_from: Mapped[str | None] = mapped_column(String(5))             # «22:00»; пусто – тихих часов нет
+    quiet_to: Mapped[str | None] = mapped_column(String(5))               # «08:00»
+    tz_offset_min: Mapped[int] = mapped_column(Integer, default=180, server_default="180")   # смещение от UTC, мин (Москва)
+    kinds: Mapped[list] = mapped_column(JSON, default=list)               # включённые виды: advice, event, tax
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(32))
+    telegram_code_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    telegram_code_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_digest_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class NotificationDelivery(Base):
+    """Что и куда уже отправлено: защита от повторов (alert_id + channel) и счётчик для ограничения частоты."""
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (Index("ix_deliv_user_channel_at", "user_id", "channel", "at"),
+                      UniqueConstraint("alert_id", "user_id", "channel", name="uq_deliv_alert_channel"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"))
+    channel: Mapped[str] = mapped_column(String(16))                      # email / telegram
+    status: Mapped[str] = mapped_column(String(16), default="sent")       # sent / dup / failed
+    mode: Mapped[str] = mapped_column(String(16), default="instant")      # instant / digest
+    dedupe_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Report(Base):
+    """Ежемесячный PDF-отчёт по бизнесу. Файл лежит в reports/business/<business_id>/."""
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)
+    period: Mapped[date] = mapped_column(Date)                            # первый день месяца, за который отчёт
+    status: Mapped[str] = mapped_column(String(16), default="queued")     # queued / ready / failed
+    filename: Mapped[str | None] = mapped_column(String(255))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 __all__ = ["Action", "Alert", "AuditLog", "Base", "Business", "BusinessProfile", "BusinessSeries", "Job",
-           "PasswordReset", "TaxRuleReview", "Upload", "User", "UserSession"]
+           "NotificationDelivery", "NotificationPref", "PasswordReset", "Report", "TaxRuleReview", "Upload", "User",
+           "UserSession"]

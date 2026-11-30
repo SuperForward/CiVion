@@ -1,20 +1,6 @@
-import type { Metadata, Viewport } from "next";
-import { Inter_Tight, Onest } from "next/font/google";
+﻿import type { Metadata, Viewport } from "next";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
-
-const onest = Onest({
-  subsets: ["latin", "cyrillic"],
-  weight: ["300", "400", "500"],
-  display: "swap",
-  variable: "--font-onest",
-});
-const interTight = Inter_Tight({
-  subsets: ["latin", "cyrillic"],
-  weight: ["500", "600"],
-  display: "swap",
-  variable: "--font-inter-tight",
-});
 
 export const metadata: Metadata = {
   title: { default: "CiVion", template: "%s · CiVion" },
@@ -30,8 +16,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" data-theme="dark" className={`${onest.variable} ${interTight.variable}`} suppressHydrationWarning>
+    <html lang="ru" data-theme="dark" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://googleapis.com" />
+        <link rel="preconnect" href="https://gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Onest:wght@300;400;500&display=swap"
+          rel="stylesheet"
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>{children}</body>

@@ -303,20 +303,20 @@ export default function Landing() {
             <div className="pcards">
               <article className="pcard rv">
                 <h3>Старт</h3><p>Для одной точки и первого знакомства.</p>
-                <div className="price">990 ₽<small>/мес</small></div>
+                <div className="price">Тариф<small>/мес</small></div>
                 <ul><li>1 бизнес, 1 город</li><li>Прогноз на 3 месяца</li><li>Риски и сезонность</li><li>Уведомления в Telegram</li></ul>
                 <Button variant="black" href="/register">Начать</Button>
               </article>
               <article className="pcard hot rv">
                 <h3>Бизнес</h3><p>Для растущей компании с закупками.</p>
-                <div className="price">2 490 ₽<small>/мес</small></div>
+                <div className="price">Тариф<small>/мес</small></div>
                 <hr />
                 <ul><li>До 3 точек</li><li>Прогноз на 12 месяцев</li><li>Налоговый калькулятор</li><li>Подбор смежных ниш</li></ul>
                 <Button variant="white" href="/register">Выбрать</Button>
               </article>
               <article className="pcard rv">
                 <h3>Сеть</h3><p>Для сетей и нескольких регионов.</p>
-                <div className="price">5 990 ₽<small>/мес</small></div>
+                <div className="price">Тариф<small>/мес</small></div>
                 <ul><li>Без ограничения точек</li><li>Сравнение городов</li><li>Отчёт для банка и инвестора</li><li>Персональная настройка</li></ul>
                 <Button variant="black" href="#start" data-go>Связаться</Button>
               </article>

@@ -299,3 +299,8 @@ html:has(.landing)::-webkit-scrollbar { display: none; }
 .landing a[href*="/app"] {
   display: none !important;
 }
+
+/* Скрытие кнопки Связаться в тарифах */
+#pricing .pcard a {
+  display: none !important;
+}

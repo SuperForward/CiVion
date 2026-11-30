@@ -119,8 +119,8 @@ function ActionCard({
       </div>
       {a.text && (
         <div className="grid max-w-3xl gap-1.5 text-[15px] leading-relaxed text-ink2" data-testid="action-text">
-          {a.text.split(/ (?=Сколько:|Что сделать:)/).map((part, i) => {
-            const m = part.match(/^(Что случится|Сколько|Что сделать):\s*(.*)$/s);
+          {a.text.split(/ (?=(?:Конкурентная среда|Оценка|Варианты для рассмотрения|Как устранить|Сколько|Что сделать):)/).map((part, i) => {
+            const m = part.match(/^(Ситуация|Конкурентная среда|Оценка|Варианты для рассмотрения|Как устранить|Что случится|Сколько|Что сделать):\s*(.*)$/s);
             return (
               <p key={i}>
                 {m ? <><b className="font-medium text-ink">{m[1]}:</b> {m[2]}</> : part}
@@ -142,7 +142,7 @@ function ActionCard({
       )}
       {mode === "dismiss" && (
         <div className="grid gap-2">
-          <label htmlFor={`why-${a.id}`} className="text-[13px] text-ink3">Почему не актуально? Это помогает точнее подбирать советы.</label>
+          <label htmlFor={`why-${a.id}`} className="text-[13px] text-ink3">Почему не актуально? Это помогает точнее подбирать варианты.</label>
           <input
             id={`why-${a.id}`}
             value={reason}
@@ -355,7 +355,7 @@ export function PlanPage() {
   if (!current)
     return (
       <>
-        <PageHeader eyebrow="Решения" title="План действий" lead="Что сделать, к какому сроку и сколько это сохранит или принесёт." />
+        <PageHeader eyebrow="Решения" title="План действий" lead="Варианты решений с оценкой эффекта в рублях, ориентировочным сроком и обоснованием." />
         <EmptyState
           title="Сначала расскажите о бизнесе"
           action={
@@ -394,13 +394,13 @@ export function PlanPage() {
       <PageHeader
         eyebrow={current.name}
         title="План действий"
-        lead="Конкретные шаги с оценкой в рублях, сроком и объяснением, почему мы это советуем. Суммы – оценки по вашим данным, а не гарантии."
+        lead="Варианты решений с оценкой эффекта в рублях, ориентировочным сроком и обоснованием. Суммы – аналитические оценки по вашим данным и допущениям, а не гарантии. Это информационная аналитика, а не индивидуальная финансовая или инвестиционная рекомендация: решение принимаете вы."
         actions={<Button variant="ghost" size="sm" onClick={() => setPricing(true)}>Аргументы для повышения цены</Button>}
       />
       {current.read_only && <ReadOnlyNote />}
       {tab === "plan" && data?.total_effect_rub != null && (
         <p className="mb-4 text-[15px] text-ink2" data-testid="plan-total">
-          Всего по главным действиям можно сохранить или заработать порядка {rubLabel(data.total_effect_rub)} в год. {data.total_note}
+          Совокупная оценка эффекта по основным направлениям: порядка {rubLabel(data.total_effect_rub)} в год при выполнении допущений. {data.total_note}
         </p>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Раздел плана">
@@ -449,10 +449,10 @@ export function PlanPage() {
           </div>
         )
       ) : items.length === 0 ? (
-        <EmptyState title="Пока нет рекомендаций">
+        <EmptyState title="Пока нет аналитических оценок">
           {category
             ? "В этой категории сейчас нет действий."
-            : "Когда появятся данные для прогноза (продажи за 3 и более месяцев) и условия для советов, здесь будут шаги. Проверьте раздел «Мои данные»."}
+            : "Когда появятся данные для прогноза (продажи за 3 и более месяцев) и подходящие условия, здесь появятся варианты решений. Проверьте раздел «Мои данные»."}
         </EmptyState>
       ) : (
         <div className="grid gap-8" data-testid="plan-list">

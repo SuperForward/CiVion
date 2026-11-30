@@ -99,9 +99,9 @@ test("план действий: список по срочности, «Сде�
     await expect(alts.first().getByTestId("alt-card").first()).toBeVisible();
   }
 
-  // «Пульс»: блок «3 главных действия недели»
+  // «Пульс»: блок «Приоритетные направления недели»
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "3 главных действия недели" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Приоритетные направления недели" })).toBeVisible();
   expect(await page.getByTestId("pulse-action").count()).toBeLessThanOrEqual(3);
 });
 

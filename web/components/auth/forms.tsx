@@ -86,7 +86,6 @@ export function RegisterForm() {
         minLength={10}
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        hint="Не короче 10 символов"
         error={short ? "Пока меньше 10 символов" : null}
       />
       <label className="flex cursor-pointer items-start gap-3 text-[14px] leading-snug text-ink2">

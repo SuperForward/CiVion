@@ -134,7 +134,8 @@ POSITIVE: dict[str, dict] = {
     "purchase_price_lock": {"price.cost_growth_pct": 7.0, "cost.sh_purchases": 0.5},
     "purchase_logistics_brent": {"sens.brent.high12": -80_000.0},
     "price_window_raise": {"sens.comp.high12": 200_000.0, "prof.comp_import_share": 0.85},
-    "price_raise_inflation": {"price.cost_growth_pct": 6.0, "price.out_growth_pct": 5.0, "price.suggest_pct": 4.0},
+    "price_raise_inflation": {"price.cost_growth_pct": 6.0, "price.out_growth_pct": 5.0, "price.suggest_pct": 4.0, "price.breakeven_loss_pct": 9.1,
+                              "niche.competition": 60.0, "niche.pricing_window": 55.0},
     "price_peak_premium": {**PEAK, "season.peak_in_days": 20},
     "price_hold_competition": {"niche.pricing_window": 20.0, "niche.competition": 80.0},
     "price_margin_mix": {"biz.is_retail": True, "niche.margin_pressure": 60.0},
@@ -196,7 +197,7 @@ def test_rule_positive_and_negative(rule):
     assert cand.due >= TODAY and cand.priority > 0
     for txt in (cand.title, cand.text):
         assert "н/д" not in txt and "{" not in txt and "[[" not in txt and "None" not in txt, txt
-    assert "Что случится" in cand.text and "Что сделать" in cand.text
+    assert "Ситуация" in cand.text and ("Варианты" in cand.text or "Как устранить" in cand.text)
     if cand.effect_lo is not None:
         assert 0 < cand.effect_lo <= cand.effect_hi and "₽" in cand.text
     assert cand.explanation["facts"], "нет фактов с источниками для объяснения"

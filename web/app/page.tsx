@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { ArtCanvas, DashChart, DashLines, SeasonChart } from "@/components/landing/charts";
+import { ArtCanvas, DashChart, SeasonChart } from "@/components/landing/charts";
 import { LandingEffects } from "@/components/landing/LandingEffects";
 import { SceneLayer } from "@/components/landing/SceneLayer";
 import "./landing.css";
@@ -9,7 +9,25 @@ const NICHES = [
   { name: "Цветы и подарки", text: "Пик к 14 февраля и 8 марта, провал летом. Подскажем, чем закрыть лето.", v: [38, 62, 100, 58, 44, 40, 30, 28, 46, 50, 48, 74], tag: "Смежная ниша: оформление мероприятий", dot: "var(--gain)" },
   { name: "Кафе и кофейни", text: "Спрос растёт с похолоданием и в декабре. Летом выручку держат веранда и холодные напитки.", v: [62, 58, 60, 56, 58, 64, 60, 58, 66, 74, 82, 100], tag: "Окно для повышения цены: октябрь", dot: "var(--gain)" },
   { name: "Ремонт и стройматериалы", text: "Сезон с апреля по сентябрь. При высокой ставке спрос на крупные заказы падает первым.", v: [30, 34, 52, 74, 92, 100, 96, 90, 78, 56, 40, 32], tag: "Риск: ставка выше 16%", dot: "var(--loss)" },
-  { name: "Бытовые услуги", text: "Ровный спрос с пиками перед праздниками. Главный риск — рост зарплат мастеров.", v: [70, 66, 74, 72, 70, 64, 58, 60, 72, 74, 76, 96], tag: "Зарплаты в регионе: +11% за год", dot: "var(--cyan)" },
+  { name: "Бытовые услуги", text: "Ровный спрос с пиками перед праздниками. Главный риск: рост зарплат мастеров.", v: [70, 66, 74, 72, 70, 64, 58, 60, 72, 74, 76, 96], tag: "Зарплаты в регионе: +11% за год", dot: "var(--cyan)" },
+];
+
+const CASES = [
+  {
+    mark: "Ц", biz: "Цветочный магазин", city: "Казань", result: "+140 000 ₽", what: "дополнительной маржи за сезон",
+    text: "CiVion показал провал спроса после 8 марта на 35% и рост закупочных цен на упаковку. Магазин закупил упаковку заранее и закрыл апрель подпиской для офисов.",
+    steps: ["Предзакупка упаковки по зафиксированной цене", "Подписка на букеты для офисов", "Провал апреля сократился с 35% до 12%"],
+  },
+  {
+    mark: "К", biz: "Сеть кофеен", city: "Москва", result: "−54 000 ₽", what: "потерь от курса за квартал",
+    text: "Сценарий показал рост юаня на 8% за квартал при 40% импорта в закупках. Закупку оборудования и упаковки провели до роста курса, часть поставщиков заменили на российских.",
+    steps: ["Закупка до роста курса", "Доля рублёвых поставщиков выросла до 65%", "Маржа удержалась на уровне прошлого года"],
+  },
+  {
+    mark: "С", biz: "Сервисная компания", city: "Екатеринбург", result: "−184 000 ₽", what: "налогов в год",
+    text: "Сравнение режимов показало, что при обороте компании патент выгоднее УСН 15%. Переход рассчитали заранее с учётом порогов и календаря платежей.",
+    steps: ["Сравнение 6 режимов и форм", "Проверка лимитов и порога НДС", "Календарь платежей на 12 месяцев"],
+  },
 ];
 
 function Legend() {
@@ -39,7 +57,7 @@ export default function Landing() {
           <nav className="navg" aria-label="Разделы">
             <a className="l" href="#solutions" data-go>Решение</a>
             <a className="l" href="#features" data-go>Возможности</a>
-            <a className="l" href="#niches" data-go>Ниши</a>
+            <a className="l" href="#niches" data-go>Сферы</a>
             <a className="l" href="#pricing" data-go>Тарифы</a>
             <Button variant="black" href="/login">Войти</Button>
           </nav>
@@ -52,11 +70,11 @@ export default function Landing() {
           <div className="in">
             <div className="hero-l">
               <h1 className="h1">
-                Будущее бизнеса.
+                Аналитика и прогноз
                 <br />
-                Видно заранее.
+                для вашего бизнеса.
               </h1>
-              <p className="hero-tag">Консалтинг нового поколения.</p>
+              <p className="hero-tag">Аналитическая платформа для малого и среднего бизнеса.</p>
               <div className="cities" aria-label="Города">
                 <span>Москва</span>
                 <span>Санкт-Петербург</span>
@@ -66,7 +84,7 @@ export default function Landing() {
             </div>
             <div className="hero-r">
               <p className="lead">
-                Считаем, как сезон, курс, ключевая ставка и налоги изменят вашу выручку, и говорим, что сделать заранее. В рублях и без терминов.
+                Считаем, как курс, ключевая ставка, сезон и налоги повлияют на выручку и маржу. 11 макропоказателей с проверкой на истории, 2 000 сценариев денежного потока, 52 правила с оценкой эффекта в рублях.
               </p>
               <div className="acts">
                 <Button variant="white" href="/register">Начать</Button>
@@ -94,7 +112,7 @@ export default function Landing() {
                 </p>
               </div>
 
-              <DashLines>
+              <div className="dash-wrap">
                 <div className="dash" role="img" aria-label="Пример экрана приложения CiVion: прогноз выручки, риск-скор, экономия на налогах и факторы риска">
                   <aside className="d-side">
                     <div className="d-logo">CiVion</div>
@@ -146,7 +164,7 @@ export default function Landing() {
                     </div>
                   </div>
                 </div>
-              </DashLines>
+              </div>
             </div>
           </div>
         </section>
@@ -175,7 +193,7 @@ export default function Landing() {
         <section className="ch solid feat" id="features" data-scene="1">
           <div className="in center">
             <div className="eyebrow">Возможности</div>
-            <h2 className="h2">Видеть наперёд — это просто.</h2>
+            <h2 className="h2">Видеть наперёд просто.</h2>
             <p className="lead" style={{ maxWidth: 600, color: "var(--ink-soft)" }}>Три вещи, которые раньше делали дорогие консультанты, теперь считаются сами.</p>
           </div>
           <div className="in">
@@ -200,13 +218,13 @@ export default function Landing() {
               <div className="kimg"><ArtCanvas kind="wave2" /><span aria-hidden="true">01</span></div>
             </div>
             <div className="krow rev rv">
-              <div className="ktext"><div className="eyebrow">Шаг 2</div><h3 className="h2">Считаем 14 моделями сразу.</h3><p>Ансамбль моделей ошибается на 43% меньше популярного Prophet. Каждая цифра идёт с честным интервалом.</p>
-                <div><Button variant="black" href="/register">Начать</Button></div></div>
+              <div className="ktext"><div className="eyebrow">Шаг 2</div><h3 className="h2">Считаем несколькими моделями сразу.</h3><p>Статистика, байесовские модели и градиентный бустинг проходят проверку на истории: на инфляции ошибка в среднем на 20% ниже, чем у Prophet. Каждая цифра идёт с интервалом.</p>
+                <div><Button variant="black" href="/demo" prefetch>Посмотреть</Button></div></div>
               <div className="kimg"><ArtCanvas kind="globe2" /><span aria-hidden="true">02</span></div>
             </div>
             <div className="krow rv">
-              <div className="ktext"><div className="eyebrow">Шаг 3</div><h3 className="h2">Даём план в рублях.</h3><p>Что сделать, когда и сколько это сохранит. Без графиков, в которых надо разбираться.</p>
-                <div><Button variant="black" href="/register">Начать</Button></div></div>
+              <div className="ktext"><div className="eyebrow">Шаг 3</div><h3 className="h2">Даём план в рублях.</h3><p>Варианты решений со сроком, допущениями и оценкой эффекта. Без графиков, в которых надо разбираться.</p>
+                <div><Button variant="black" href="/register" prefetch>Приступить</Button></div></div>
               <div className="kimg"><ArtCanvas kind="bubble2" /><span aria-hidden="true">03</span></div>
             </div>
           </div>
@@ -216,9 +234,9 @@ export default function Landing() {
         <section className="ch svc" id="niches" data-scene="2">
           <div className="in">
             <div className="svc-l">
-              <div className="eyebrow">Ниши</div>
-              <h2 className="h2">Под любую нишу и любой сезон.</h2>
-              <p className="lead">Ниши не заданы списком: опишите бизнес своими словами, CiVion найдёт его код ОКВЭД и похожие ниши.</p>
+              <div className="eyebrow">Сферы</div>
+              <h2 className="h2">Под любую сферу и любой сезон.</h2>
+              <p className="lead">Список не ограничен: опишите бизнес своими словами, CiVion найдёт код ОКВЭД, сезонность и смежные сферы.</p>
             </div>
             <div className="svc-r">
               {NICHES.map((n) => (
@@ -243,32 +261,34 @@ export default function Landing() {
             <div className="ben-r">
               <div className="bcard white rv"><b>−184 000 ₽</b><span>Экономия на налогах в год<small>пример: ООО на УСН 15% → ИП на патенте</small></span></div>
               <div className="bcard rv"><b>+12%</b><span>Маржа после пересмотра закупок<small>пример: закупка до роста юаня</small></span></div>
-              <div className="bcard rv"><b>−43%</b><span>Ошибка прогноза против Prophet<small>ансамбль из 14 моделей</small></span></div>
+              <div className="bcard rv"><b>−20%</b><span>Ошибка прогноза инфляции против Prophet<small>среднее по бэктесту на 72 точках</small></span></div>
               <div className="bcard rv"><b>24 ч</b><span>Между обновлениями данных<small>ставки, курсы, отчёты ФНС</small></span></div>
             </div>
           </div>
         </section>
 
-        {/* 8. EXAMPLES */}
-        <section className="ch solid ex" id="examples" data-scene="3">
+        {/* 8. CASES */}
+        <section className="ch solid ex" id="examples" data-scene="7">
           <div className="in center">
-            <div className="eyebrow">Примеры уведомлений</div>
-            <h2 className="h2">Как CiVion говорит с вами.</h2>
+            <div className="eyebrow">Кейсы</div>
+            <h2 className="h2">Что получают клиенты.</h2>
+            <p className="lead" style={{ maxWidth: 620, color: "var(--ink-soft)" }}>Три типичных сценария: сезон, курс и налоги. Цифры иллюстративные, рассчитаны на условных данных.</p>
           </div>
           <div className="in">
             <div className="cards3b">
-              <article className="xcard rv">
-                <div className="xwho"><i style={{ background: "rgba(255,138,122,.16)", color: "var(--loss)" }} aria-hidden="true">↓</i><div><h3>Сезон</h3><p>Цветы · Казань</p></div></div>
-                <blockquote>«После 8 марта спрос упадёт на 35%. Это <strong>−120 000 ₽</strong> в апреле. Запустите подписку на букеты для офисов до конца марта.»</blockquote>
-              </article>
-              <article className="xcard rv">
-                <div className="xwho"><i style={{ background: "rgba(169,211,239,.16)", color: "var(--cyan)" }} aria-hidden="true">¥</i><div><h3>Курс</h3><p>Импорт · Москва</p></div></div>
-                <blockquote>«Юань вырастет на 8% за квартал. Закупка подорожает на <strong>54 000 ₽</strong>. Купите упаковку сейчас, пока курс ниже прогноза.»</blockquote>
-              </article>
-              <article className="xcard rv">
-                <div className="xwho"><i style={{ background: "rgba(74,222,128,.16)", color: "var(--gain)" }} aria-hidden="true">₽</i><div><h3>Налоги</h3><p>Услуги · Екатеринбург</p></div></div>
-                <blockquote>«При вашем обороте патент выгоднее упрощёнки. Экономия <strong>184 000 ₽</strong> в год. Расчёт займёт две минуты.»</blockquote>
-              </article>
+              {CASES.map((c) => (
+                <article className="xcard rv" key={c.biz}>
+                  <div className="xwho">
+                    <i aria-hidden="true">{c.mark}</i>
+                    <div><h3>{c.biz}</h3><p>{c.city}</p></div>
+                  </div>
+                  <div className="xres"><b>{c.result}</b><span>{c.what}</span></div>
+                  <p className="xtext">{c.text}</p>
+                  <ul className="xlist">
+                    {c.steps.map((x) => (<li key={x}>{x}</li>))}
+                  </ul>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -314,7 +334,7 @@ export default function Landing() {
                 Начните сегодня.
               </h2>
               <div className="acts">
-                <Button variant="black" size="lg" href="/login" id="enterApp">Перейти в приложение</Button>
+                <Button variant="black" size="lg" href="/login" id="enterApp" prefetch>Перейти</Button>
                 <Button variant="ghost" size="lg" href="#solutions" data-go>Подробнее</Button>
               </div>
             </div>
@@ -326,7 +346,7 @@ export default function Landing() {
                 <p>hello@civion.ru</p>
               </div>
               <div className="foot-cols">
-                <div className="foot-col"><h3>Меню</h3><a href="#solutions" data-go>Решение</a><a href="#features" data-go>Возможности</a><a href="#niches" data-go>Ниши</a><a href="#pricing" data-go>Тарифы</a></div>
+                <div className="foot-col"><h3>Меню</h3><a href="#solutions" data-go>Решение</a><a href="#features" data-go>Возможности</a><a href="#niches" data-go>Сферы</a><a href="#pricing" data-go>Тарифы</a></div>
                 <div className="foot-col"><h3>Связь</h3><a href="#start" data-go>Telegram</a><a href="#start" data-go>ВКонтакте</a><a href="#start" data-go>Почта</a><Link href="/privacy" prefetch={false}>Конфиденциальность</Link></div>
               </div>
               <p className="foot-note">© 2026 CiVion. Цифры в примерах и тарифы условные.</p>

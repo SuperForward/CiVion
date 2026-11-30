@@ -70,7 +70,7 @@ export function PulseView() {
 
   return (
     <>
-      <PageHeader eyebrow={current.name} title="Пульс бизнеса" lead="Что может случиться с деньгами, сколько это в рублях и что с этим делать." />
+      <PageHeader eyebrow={current.name} title="Пульс бизнеса" lead="Ключевые риски и возможности бизнеса в рублях: денежный поток, выручка, влияние внешних факторов." />
       {current.read_only && <ReadOnlyNote />}
       {pulse.loading && !pulse.data ? (
         <div className="grid gap-4"><Skeleton className="h-40 w-full" /><Skeleton className="h-72 w-full" /></div>
@@ -83,52 +83,122 @@ export function PulseView() {
   );
 }
 
+function Step({ n, id, title, lead, children }: { n: number; id: string; title: string; lead: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="grid gap-4 scroll-mt-24">
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-glass3 text-[15px] text-ink">{n}</span>
+        <div>
+          <h2 id={`${id}-h`} className="text-[22px] leading-tight">{title}</h2>
+          <p className="mt-1 max-w-3xl text-[14px] text-ink3">{lead}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const STEPS = [
+  { id: "basis", label: "На чём основан анализ" },
+  { id: "calc", label: "Что показывают расчёты" },
+  { id: "drivers", label: "Что на это влияет" },
+  { id: "result", label: "Выводы и варианты решений" },
+];
+
+function BasisCard({ p }: { p: Pulse }) {
+  const rev = p.forecast.forecasts.revenue;
+  const f = p.freshness;
+  const rows: [string, string][] = [
+    ["Ваши данные", f.last_data_month ? `${f.history_months} мес. истории, последний месяц – ${fmtPeriod(f.last_data_month)}` : "данные не загружены"],
+    ["Прогноз выручки", rev ? `метод: ${rev.method}; ${rev.interval_method === "backtest" ? "коридор P10–P90 построен по проверке на ваших данных" : "коридор по упрощённому правилу, так как истории мало"}` : "пока не построен"],
+    ["Денежный поток", p.cashflow.available ? "2 000 сценариев (метод Монте-Карло) по вашей выручке, затратам и остатку на счёте" : "не посчитан: нужна выписка или остаток"],
+    ["Внешние данные", "курсы и ставка – ЦБ, нефть – Мосбиржа, инфляция – Росстат, сезонность и конкуренция – реестр МСП и поисковый спрос"],
+  ];
+  return (
+    <GlassCard as="section" className="h-full">
+      <h3 className="mb-3 text-[18px]">Что и чем считали</h3>
+      <dl className="grid gap-3 text-[14px]" data-testid="basis">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid gap-0.5 sm:grid-cols-[150px_1fr] sm:gap-3">
+            <dt className="text-ink3">{k}</dt>
+            <dd className="text-ink2">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button href="/app/market" variant="ghost" size="sm">Внешние данные и точность</Button>
+        <Button href="/app/data" variant="ghost" size="sm">Мои данные</Button>
+      </div>
+    </GlassCard>
+  );
+}
+
 function Body({ p }: { p: Pulse }) {
   const fc = p.forecast;
   const rev = fc.forecasts.revenue;
   return (
-    <div className="grid gap-6">
-      {p.headlines.length > 0 && (
-        <GlassCard as="section">
-          <h2 className="mb-3 text-[20px]">Главное сейчас</h2>
-          <ul className="grid gap-3" data-testid="headlines">
-            {p.headlines.map((h, i) => (
-              <li key={i} className="max-w-3xl text-[16px] leading-relaxed">{h}</li>
-            ))}
-          </ul>
-        </GlassCard>
-      )}
+    <div className="grid gap-10">
+      <nav aria-label="Порядок чтения страницы" className="rounded-card border border-line bg-glass2 p-4">
+        <p className="mb-2 text-[14px] text-ink2">Страница читается сверху вниз: от данных к расчётам, от расчётов к факторам, от факторов к выводам.</p>
+        <ol className="flex flex-wrap gap-x-5 gap-y-1 text-[14px]">
+          {STEPS.map((x, i) => (
+            <li key={x.id}>
+              <a href={`#${x.id}`} className="text-ink2 underline-offset-2 hover:text-ink hover:underline">{i + 1}. {x.label}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
-      <WeekActions items={p.actions ?? []} />
+      <Step n={1} id="basis" title="На чём основан анализ" lead="Какие данные взяты, за какой период и каким методом посчитано. Всё дальнейшее вытекает из этого.">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2"><BasisCard p={p} /></div>
+          <FreshnessCard p={p} />
+        </div>
+      </Step>
 
-      <WeekEvents items={p.events ?? []} />
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <CashCard p={p} />
-        <div className="lg:col-span-2">
-          <GlassCard as="section" className="h-full">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[20px]">Выручка: прогноз с коридором</h2>
-              {p.updating && <Chip tone="warn">пересчитываем…</Chip>}
-            </div>
-            {rev ? (
-              <RevenueBlock p={p} />
-            ) : (
-              <div className="grid gap-3 text-ink2" data-testid="no-forecast">
-                <p>{fc.reason ?? "Прогноз ещё не построен."}</p>
-                <div><Button href="/app/data" variant="solid" size="sm">Загрузить продажи</Button></div>
+      <Step n={2} id="calc" title="Что показывают расчёты" lead="Прогноз выручки и риск кассового разрыва по вашим данным: цифры с интервалами, без выводов.">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <CashCard p={p} />
+          <div className="lg:col-span-2">
+            <GlassCard as="section" className="h-full">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[20px]">Выручка: прогноз с коридором</h3>
+                {p.updating && <Chip tone="warn">пересчитываем…</Chip>}
               </div>
-            )}
-          </GlassCard>
+              {rev ? (
+                <RevenueBlock p={p} />
+              ) : (
+                <div className="grid gap-3 text-ink2" data-testid="no-forecast">
+                  <p>{fc.reason ?? "Прогноз ещё не построен."}</p>
+                  <div><Button href="/app/data" variant="solid" size="sm">Загрузить продажи</Button></div>
+                </div>
+              )}
+            </GlassCard>
+          </div>
         </div>
-      </div>
+      </Step>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <FactorsCard p={p} />
-        </div>
-        <FreshnessCard p={p} />
-      </div>
+      <Step n={3} id="drivers" title="Что на это влияет" lead="Факторы, которые сдвигают результат: курсы, ставка, затраты, а также события, затрагивающие ваш бизнес.">
+        <FactorsCard p={p} />
+        <WeekEvents items={p.events ?? []} />
+      </Step>
+
+      <Step n={4} id="result" title="Выводы и варианты решений" lead="Что следует из шагов 1–3. У каждого вывода указано, на чём он основан; подробное обоснование – кнопка «Почему?» в плане.">
+        {p.headlines.length > 0 && (
+          <GlassCard as="section">
+            <h3 className="mb-3 text-[20px]">Ключевые выводы</h3>
+            <ul className="grid gap-3" data-testid="headlines">
+              {p.headlines.map((h, i) => (
+                <li key={i} className="max-w-3xl text-[16px] leading-relaxed">{h}</li>
+              ))}
+            </ul>
+            <p className="mt-4 text-[13px] text-ink3">
+              Основа: <a href="#basis" className="underline underline-offset-2">данные ({fc.history_months} мес.)</a>, <a href="#calc" className="underline underline-offset-2">расчёты</a> и <a href="#drivers" className="underline underline-offset-2">факторы</a>. Это аналитическая оценка, а не финансовая рекомендация.
+            </p>
+          </GlassCard>
+        )}
+        <WeekActions items={p.actions ?? []} />
+      </Step>
     </div>
   );
 }
@@ -138,7 +208,7 @@ function WeekActions({ items }: { items: PlanAction[] }) {
   return (
     <GlassCard as="section">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[20px]">3 главных действия недели</h2>
+        <h3 className="text-[20px]">Приоритетные направления недели</h3>
         <Button href="/app/plan" variant="ghost" size="sm">Весь план</Button>
       </div>
       <ol className="grid gap-3 lg:grid-cols-3" data-testid="pulse-actions">
@@ -163,7 +233,7 @@ function WeekEvents({ items }: { items: EventCard[] }) {
   return (
     <GlassCard as="section">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[20px]">События недели для вас</h2>
+        <h3 className="text-[20px]">События недели для вас</h3>
         <Button href="/app/events" variant="ghost" size="sm">Вся лента</Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-3" data-testid="pulse-events">
@@ -185,7 +255,7 @@ function CashCard({ p }: { p: Pulse }) {
   if (!c.available || !c.prob_gap)
     return (
       <GlassCard as="section">
-        <h2 className="mb-2 text-[20px]">Риск кассового разрыва</h2>
+        <h3 className="mb-2 text-[20px]">Риск кассового разрыва</h3>
         <p className="text-ink2" data-testid="cash-missing">
           {c.reason ?? "Денежный поток пока не посчитан."}
         </p>
@@ -196,7 +266,7 @@ function CashCard({ p }: { p: Pulse }) {
   const tone = p6 >= 0.25 ? "text-loss" : p6 >= 0.05 ? "text-warn" : "text-gain";
   return (
     <GlassCard as="section">
-      <h2 className="mb-1 text-[20px]">Риск кассового разрыва</h2>
+      <h3 className="mb-1 text-[20px]">Риск кассового разрыва</h3>
       <p className="text-[13px] text-ink3">Вероятность, что деньги на счёте закончатся (2 000 сценариев)</p>
       <div className={`mt-3 text-[56px] font-normal leading-none tracking-[-0.03em] tabular-nums ${tone}`} data-testid="cash-risk">
         {Math.round(p6 * 100)}%
@@ -259,7 +329,7 @@ function RevenueBlock({ p }: { p: Pulse }) {
 function FactorsCard({ p }: { p: Pulse }) {
   return (
     <GlassCard as="section" className="h-full">
-      <h2 className="mb-1 text-[20px]">Три главных фактора в рублях</h2>
+      <h3 className="mb-1 text-[20px]">Три главных фактора в рублях</h3>
       <p className="mb-4 text-[13px] text-ink3">Эффект на маржу за 12 месяцев, самый неблагоприятный сценарий и базовый</p>
       {p.top_factors.length === 0 ? (
         <p className="text-ink2">
@@ -293,7 +363,7 @@ function FreshnessCard({ p }: { p: Pulse }) {
   const kinds = Object.entries(f.uploads).map(([k, n]) => `${KIND_LABEL[k] ?? k}: ${n}`).join(", ");
   return (
     <GlassCard as="section" className="h-full">
-      <h2 className="mb-3 text-[20px]">Свежесть данных</h2>
+      <h3 className="mb-3 text-[20px]">Свежесть данных</h3>
       <dl className="grid gap-2 text-[14px]">
         <div className="flex justify-between gap-3"><dt className="text-ink3">Данные до</dt><dd data-testid="last-month">{f.last_data_month ? fmtPeriod(f.last_data_month) : "нет"}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-ink3">Месяцев истории</dt><dd>{f.history_months}</dd></div>

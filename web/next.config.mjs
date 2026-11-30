@@ -4,6 +4,7 @@ const apiOrigin = (process.env.API_ORIGIN || "http://127.0.0.1:8000").replace(/\
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false, // убирает плавающую кнопку «N» в режиме разработки
   // /api/* проксируется на FastAPI: cookie сессии остаётся на одном origin
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];

@@ -520,6 +520,11 @@ def _sec_price(F: Facts, biz: Business) -> None:
     sug = price_suggest(F.get("price.cost_growth_pct"), F.get("price.out_growth_pct"), F.get("cost.ratio"))
     if sug is not None:
         F.put("price.suggest_pct", sug, s, "Ориентир повышения цены", "%")
+        gm = F.get("margin.gross_pct")
+        if gm is not None and gm > 0:
+            # цена +p% при валовой марже m% окупается, пока объём не упал больше p / (m + p): точка безубыточности по объёму
+            F.put("price.breakeven_loss_pct", round(sug / (gm + sug) * 100, 1), SRC_DATA,
+                  "Допустимая потеря объёма продаж при повышении цены (безубыточность)", "%")
         if F.get("rev.m12_p50"):
             F.put("price.suggest_effect_mid", F.get("rev.m12_p50") * sug / 100 * 0.6, s,
                   "Выручка от повышения цены (при потере части покупателей)", "₽")

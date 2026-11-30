@@ -46,7 +46,7 @@ export function NotificationsPage() {
       <PageHeader
         eyebrow="Сигналы"
         title="Уведомления"
-        lead="Важные изменения по вашему бизнесу: события, налоги, рекомендации. Каналы и частоту можно настроить."
+        lead="Важные изменения по вашему бизнесу: события, налоги, аналитические сигналы. Каналы и частоту можно настроить."
         actions={
           <>
             <Button variant="ghost" size="sm" onClick={readAll} disabled={busy || !d || d.unread === 0} data-testid="read-all">

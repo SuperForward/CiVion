@@ -248,3 +248,63 @@ p {
 @media (max-width: 700px) { .auth-orb { right: -20vw; width: 70vw; top: -14vw; } .auth-glass { inset: 0 30% 0 0; } }
 
 html:has(.landing), html:has(.auth-scene) { background: var(--navy); }
+
+/* ---------- Палитра приложения: синие и белые тона, как на лендинге.
+   Переопределяет токены только внутри .app-root, лендинг и страницы входа не затрагиваются. ---------- */
+[data-theme="dark"] .app-root,
+:root .app-root {
+  --bg: #15171b;
+  --surface: #1d2025;
+  --surface-2: #272b32;
+  --panel: #1a1d22;
+  --panel-2: #23272e;
+  --ink-2: rgba(240, 243, 248, 0.8);
+  --ink-3: rgba(222, 228, 238, 0.62);
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-2: rgba(255, 255, 255, 0.04);
+  --glass-3: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.13);
+  --steel: #a7b4c8;
+  --cyan: #8ec1ff;
+  --accent: #6aa6ff;
+  --btn-solid-fg: #15171b;
+  --btn-solid-ic-bg: #1d4ed8;
+  --chart-fc: #7fb6ff;
+  --chart-band: rgba(106, 166, 255, 0.2);
+  --chart-grid: rgba(255, 255, 255, 0.09);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+[data-theme="light"] .app-root {
+  --bg: #eef3ff;
+  --surface: #ffffff;
+  --surface-2: #e3ebfb;
+  --panel: #ffffff;
+  --panel-2: #eaf0fd;
+  --ink: #0a1a4a;
+  --ink-soft: #16275e;
+  --ink-2: rgba(10, 26, 74, 0.8);
+  --ink-3: rgba(10, 26, 74, 0.62);
+  --glass: rgba(37, 99, 235, 0.06);
+  --glass-2: rgba(37, 99, 235, 0.04);
+  --glass-3: rgba(37, 99, 235, 0.11);
+  --line: rgba(10, 26, 74, 0.14);
+  --steel: #3555a0;
+  --cyan: #1d4ed8;
+  --accent: #1d4ed8;
+  --btn-solid-bg: #1d4ed8;
+  --btn-solid-fg: #ffffff;
+  --btn-solid-ic-bg: #ffffff;
+  --btn-solid-ic-fg: #1d4ed8;
+  --chart-hist: #0a1a4a;
+  --chart-fc: #2563eb;
+  --chart-band: rgba(37, 99, 235, 0.16);
+  --shadow: 0 10px 30px rgba(10, 26, 74, 0.12);
+}
+.app-root {
+  background-image: radial-gradient(52vw 40vw at 88% -6%, rgba(90, 130, 220, 0.12) 0, transparent 70%);
+  background-attachment: fixed;
+}
+[data-theme="light"] .app-root {
+  background-image: radial-gradient(52vw 40vw at 88% -6%, rgba(37, 99, 235, 0.12) 0, transparent 70%);
+}
+.app-root aside { background: linear-gradient(180deg, var(--surface), var(--bg)); }

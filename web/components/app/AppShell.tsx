@@ -124,7 +124,7 @@ function Frame({ user, pathname, logout, children }: { user: User; pathname: str
   const bottom: NavItem[] = [NAV_SETTINGS, ...(admin ? [NAV_ADMIN] : [])];
 
   return (
-    <div className="min-h-screen bg-bg text-ink">
+    <div className="app-root min-h-screen bg-bg text-ink">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-black">
         К содержимому
       </a>

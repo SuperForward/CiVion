@@ -9,7 +9,6 @@ export default function RegisterPage() {
   return (
     <AuthShell
       title="Создать аккаунт"
-      lead="Займёт минуту: почта, пароль и согласие на обработку данных."
       footer={
         <>
           Уже есть аккаунт?{" "}

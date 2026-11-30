@@ -291,3 +291,11 @@ html:has(.landing)::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .rv { transform: none; opacity: 1; transition: none; }
 }
+
+/* Скрытие кнопок входа и регистрации для статического лендинга */
+.landing a[href$="/login"],
+.landing a[href$="/register"],
+.landing a[href$="/demo"],
+.landing a[href*="/app"] {
+  display: none !important;
+}
